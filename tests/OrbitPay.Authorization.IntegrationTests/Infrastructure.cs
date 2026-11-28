@@ -14,9 +14,8 @@ namespace OrbitPay.Authorization.IntegrationTests;
 /// <summary>Um SQL Server real em container, compartilhado por todos os testes.</summary>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
-    private readonly MsSqlContainer _container = new MsSqlBuilder()
-        .WithImage("mcr.microsoft.com/mssql/server:2022-latest")
-        .Build();
+    private readonly MsSqlContainer _container =
+        new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
 
     public string ConnectionString { get; private set; } = string.Empty;
 

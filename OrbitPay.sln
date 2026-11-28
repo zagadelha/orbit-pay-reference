@@ -33,6 +33,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrbitPay.Authorization.IntegrationTests", "tests\OrbitPay.Authorization.IntegrationTests\OrbitPay.Authorization.IntegrationTests.csproj", "{6EC1B07B-7B06-4C3D-8AD4-171D17702FE6}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "statements", "statements", "{C7C7301B-B9A0-E4C5-454B-B14BE4CDC59E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrbitPay.Statements", "src\services\statements\OrbitPay.Statements.csproj", "{5782293E-24A2-47E3-963B-A3FFBB5CBC40}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -127,6 +131,18 @@ Global
 		{6EC1B07B-7B06-4C3D-8AD4-171D17702FE6}.Release|x64.Build.0 = Release|Any CPU
 		{6EC1B07B-7B06-4C3D-8AD4-171D17702FE6}.Release|x86.ActiveCfg = Release|Any CPU
 		{6EC1B07B-7B06-4C3D-8AD4-171D17702FE6}.Release|x86.Build.0 = Release|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Debug|x64.Build.0 = Debug|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Debug|x86.Build.0 = Debug|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Release|x64.ActiveCfg = Release|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Release|x64.Build.0 = Release|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Release|x86.ActiveCfg = Release|Any CPU
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -143,6 +159,8 @@ Global
 		{FBC093B6-3808-C2E0-852B-96B61785C5EA} = {3C6691E8-081E-D8F5-5181-428471EC9255}
 		{9CA75103-66F7-4674-A1E9-CD7344C9AD53} = {FBC093B6-3808-C2E0-852B-96B61785C5EA}
 		{6EC1B07B-7B06-4C3D-8AD4-171D17702FE6} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{C7C7301B-B9A0-E4C5-454B-B14BE4CDC59E} = {984BB9B3-3FA3-BE33-9484-CAC21695A33C}
+		{5782293E-24A2-47E3-963B-A3FFBB5CBC40} = {C7C7301B-B9A0-E4C5-454B-B14BE4CDC59E}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {889A3BC2-9A00-4153-A0AE-0CE5BA9D9EEC}
