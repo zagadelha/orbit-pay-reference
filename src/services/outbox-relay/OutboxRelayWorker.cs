@@ -130,7 +130,8 @@ public sealed class OutboxRelayWorker(
         {
             await admin.CreateTopicsAsync(
             [
-                new TopicSpecification { Name = Topic, NumPartitions = 8, ReplicationFactor = 1 }
+                new TopicSpecification { Name = Topic, NumPartitions = 8, ReplicationFactor = 1 },
+                new TopicSpecification { Name = "card-transactions-dlq", NumPartitions = 1, ReplicationFactor = 1 }
             ]);
             logger.LogInformation("Tópico {Topic} criado com 8 partições.", Topic);
         }
