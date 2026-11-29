@@ -7,7 +7,8 @@ var sql = builder.AddSqlServer("sql")
 var redis = builder.AddRedis("redis");
 
 var kafka = builder.AddKafka("kafka")
-                   .WithKafkaUI();
+                   .WithKafkaUI()
+                   .WithDataVolume();
 
 var cosmos = builder.AddAzureCosmosDB("cosmos")
                     .RunAsEmulator(emulator => emulator.WithLifetime(ContainerLifetime.Persistent));
@@ -37,6 +38,12 @@ builder.AddDotnetProject("statements", "../src/services/statements/OrbitPay.Stat
        .WithReference(cosmos)
        .WithReference(kafka)
        .WaitFor(cosmos)
+       .WaitFor(kafka);
+
+builder.AddDotnetProject("loyalty", "../src/services/loyalty/OrbitPay.Loyalty.csproj")
+       .WithReference(sql)
+       .WithReference(kafka)
+       .WaitForCompletion(migrations)
        .WaitFor(kafka);
 
 builder.Build().Run();

@@ -3,7 +3,7 @@
 ### 1. Aprovação (conta 1: 1000 → 900)
 POST {{base}}/v1/authorizations
 Content-Type: application/json
-Idempotency-Key: teste-021
+Idempotency-Key: teste-024
 
 { "cardToken": "tok_demo_0001", "amount": 100.00, "currency": "EUR", "merchantId": "m_0001", "mcc": "5411" }
 
@@ -57,3 +57,8 @@ POST {{sim}}/admin/faults
 Content-Type: application/json
 
 { "latencyMs": 40, "errorRate": 0 }
+
+
+@loyalty = https://localhost:7096
+### Pontos da conta 1
+GET {{loyalty}}/v1/loyalty/1
