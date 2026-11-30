@@ -1,0 +1,27 @@
+# Architecture Decision Records
+
+Registro das decisões de arquitetura do Orbit Pay. Cada ADR descreve o contexto, a decisão, as
+alternativas descartadas e as consequências assumidas.
+
+## Como criar uma nova ADR
+
+1. Copie `0000-template.md` para `NNNN-titulo-curto.md`, com o próximo número livre.
+2. Comece com status **Proposta** e abra um PR para discussão.
+3. Ao fazer o merge, mude o status para **Aceita**.
+4. ADRs aceitas não são reescritas. Se a decisão mudar, crie uma nova ADR e marque a antiga como
+   **Substituída por ADR-XXXX**.
+
+## Índice
+
+| ADR | Decisão | Status |
+| --- | --- | --- |
+| [0001](0001-arquitetura-event-driven-com-cqrs.md) | Arquitetura event-driven com CQRS | Aceita |
+| [0002](0002-kafka-api-localmente-e-event-hubs-no-azure.md) | Kafka localmente e Event Hubs no Azure, pelo mesmo cliente | Aceita |
+| [0003](0003-container-apps-na-poc-e-aks-como-alvo.md) | Azure Container Apps na PoC e AKS como alvo de produção | Proposta |
+| [0004](0004-outbox-transacional-e-idempotencia.md) | Outbox transacional e idempotência ponta a ponta | Aceita |
+| [0005](0005-dbup-e-dapper-no-caminho-critico.md) | DbUp e Dapper no caminho crítico | Aceita |
+| [0006](0006-banco-compartilhado-na-poc.md) | Banco SQL compartilhado entre serviços na PoC | Aceita (temporária) |
+| [0007](0007-chaves-de-particao-por-cartao-e-por-conta.md) | Partição por cartão no stream e por conta no extrato | Aceita |
+| [0008](0008-contratos-de-eventos-duplicados-por-servico.md) | Contratos de eventos duplicados em cada consumidor | Aceita (temporária) |
+| [0009](0009-eventos-no-kafka-e-comandos-no-service-bus.md) | Eventos no Kafka, comandos no Service Bus | Aceita |
+| [0010](0010-resiliencia-configurada-por-dependencia.md) | Resiliência configurada por dependência, com STIP | Aceita |
