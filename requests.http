@@ -86,7 +86,7 @@ Idempotency-Key: resgate-002
 { "points": 999999 }
 
 ### Status de um resgate (cole o redemptionId da resposta)
-GET {{loyalty}}/v1/loyalty/1/redemptions/<redemptionId>
+GET {{loyalty}}/v1/loyalty/1/redemptions/b6eb6e19-aab4-3fb0-1ffa-4564cffd76f5
 
 ### Saldo de pontos
 GET {{loyalty}}/v1/loyalty/1

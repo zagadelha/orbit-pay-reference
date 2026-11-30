@@ -49,6 +49,7 @@ serviceBus.AddServiceBusQueue("loyalty-redemptions")
               queue.MaxDeliveryCount = 5;                                                // 5 tentativas, depois DLQ nativa
               queue.RequiresDuplicateDetection = true;                                   // descarta MessageId repetido...
               queue.DuplicateDetectionHistoryTimeWindow = TimeSpan.FromMinutes(5);       // máximo do emulador
+              queue.DeadLetteringOnMessageExpiration = true;                             // expirou? DLQ, nunca descarte silencioso     
           });
 
 builder.AddDotnetProject("loyalty", "../src/services/loyalty/OrbitPay.Loyalty.csproj")
