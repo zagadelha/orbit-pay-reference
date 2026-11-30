@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Azure.Messaging.ServiceBus" Version="17.0.0" />
     <PackageReference Include="Aspire.Confluent.Kafka" Version="17.0.0" />
     <PackageReference Include="Aspire.Microsoft.Data.SqlClient" Version="17.0.0" />
     <PackageReference Include="Dapper" Version="2.1.100" />
