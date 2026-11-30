@@ -62,3 +62,31 @@ Content-Type: application/json
 @loyalty = https://localhost:7096
 ### Pontos da conta 1
 GET {{loyalty}}/v1/loyalty/1
+
+
+### Resgate de 100 pontos (conta 1)
+POST {{loyalty}}/v1/loyalty/1/redemptions
+Content-Type: application/json
+Idempotency-Key: resgate-001
+
+{ "points": 100 }
+
+### Mesmo resgate de novo (mesma chave): mesmo redemptionId, sem segundo débito
+POST {{loyalty}}/v1/loyalty/1/redemptions
+Content-Type: application/json
+Idempotency-Key: resgate-001
+
+{ "points": 100 }
+
+### Resgate maior que o saldo: deve terminar REJECTED
+POST {{loyalty}}/v1/loyalty/1/redemptions
+Content-Type: application/json
+Idempotency-Key: resgate-002
+
+{ "points": 999999 }
+
+### Status de um resgate (cole o redemptionId da resposta)
+GET {{loyalty}}/v1/loyalty/1/redemptions/<redemptionId>
+
+### Saldo de pontos
+GET {{loyalty}}/v1/loyalty/1
