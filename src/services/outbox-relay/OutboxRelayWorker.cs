@@ -24,6 +24,12 @@ public sealed class OutboxRelayWorker(
     private static readonly Histogram<double> Lag = Meter.CreateHistogram<double>("orbit.outbox.lag", unit: "ms",
         description: "Tempo entre o commit da autorização e a publicação no Kafka");
 
+    private static long _pending;
+    private static readonly ObservableGauge<long> Pending = Meter.CreateObservableGauge(
+        "orbit.outbox.pending", () => Interlocked.Read(ref _pending),
+        description: "Eventos gravados e ainda não publicados no Kafka");
+    private DateTime _lastPendingCheck = DateTime.MinValue;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await EnsureTopicAsync();
@@ -56,6 +62,18 @@ public sealed class OutboxRelayWorker(
         var connection = scope.ServiceProvider.GetRequiredService<SqlConnection>();
 
         await connection.OpenAsync(ct);
+
+        // Contagem para a métrica, a cada 2 s. Leitura sem bloqueio: o valor é aproximado
+        // de propósito, para nunca esperar por transações de autorização em andamento.
+        if (DateTime.UtcNow - _lastPendingCheck > TimeSpan.FromSeconds(2))
+        {
+            var pending = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+                "SELECT COUNT_BIG(*) FROM outbox WITH (READUNCOMMITTED) WHERE published_at IS NULL",
+                cancellationToken: ct));
+            Interlocked.Exchange(ref _pending, pending);
+            _lastPendingCheck = DateTime.UtcNow;
+        }
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
 
         var rows = (await connection.QueryAsync<OutboxRow>(new CommandDefinition(

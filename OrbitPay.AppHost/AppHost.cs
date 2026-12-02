@@ -7,6 +7,16 @@ var sql = builder.AddSqlServer("sql", port: 14330)
 
 var redis = builder.AddRedis("redis");
 
+// Prometheus: guarda as métricas de cada teste (o dashboard do Aspire só guarda em memória)
+var prometheus = builder.AddContainer("prometheus", "prom/prometheus", "v3.5.0")
+                        .WithBindMount("../infra/prometheus", "/etc/prometheus", isReadOnly: true)
+                        .WithVolume("orbit-prometheus-data", "/prometheus")
+                        .WithArgs("--config.file=/etc/prometheus/prometheus.yml",
+                                  "--storage.tsdb.path=/prometheus",
+                                  "--storage.tsdb.retention.time=30d",
+                                  "--web.enable-otlp-receiver")
+                        .WithHttpEndpoint(port: 9090, targetPort: 9090, name: "http");
+
 var kafka = builder.AddKafka("kafka")
                    .WithKafkaUI()
                    .WithDataVolume();
@@ -23,7 +33,7 @@ var migrations = builder.AddDotnetProject("migrations", "../src/migrations/Orbit
 
 var networkSim = builder.AddDotnetProject("network-sim", "../src/simulators/network-sim/OrbitPay.NetworkSim.csproj");
 
-builder.AddDotnetProject("authorization", "../src/services/authorization/OrbitPay.Authorization.csproj")
+var authorization = builder.AddDotnetProject("authorization", "../src/services/authorization/OrbitPay.Authorization.csproj")
        .WithReference(sql)
        .WithReference(redis)
        .WithReference(kafka)
@@ -32,13 +42,13 @@ builder.AddDotnetProject("authorization", "../src/services/authorization/OrbitPa
        .WaitFor(kafka)
        .WaitFor(networkSim);
 
-builder.AddDotnetProject("outbox-relay", "../src/services/outbox-relay/OrbitPay.OutboxRelay.csproj")
+var outboxRelay = builder.AddDotnetProject("outbox-relay", "../src/services/outbox-relay/OrbitPay.OutboxRelay.csproj")
        .WithReference(sql)
        .WithReference(kafka)
        .WaitForCompletion(migrations)
        .WaitFor(kafka);
 
-builder.AddDotnetProject("statements", "../src/services/statements/OrbitPay.Statements.csproj")
+var statements = builder.AddDotnetProject("statements", "../src/services/statements/OrbitPay.Statements.csproj")
        .WithReference(cosmos)
        .WithReference(kafka)
        .WaitFor(cosmos)
@@ -53,7 +63,7 @@ serviceBus.AddServiceBusQueue("loyalty-redemptions")
               queue.DeadLetteringOnMessageExpiration = true;                             // expirou? DLQ, nunca descarte silencioso     
           });
 
-builder.AddDotnetProject("loyalty", "../src/services/loyalty/OrbitPay.Loyalty.csproj")
+var loyalty = builder.AddDotnetProject("loyalty", "../src/services/loyalty/OrbitPay.Loyalty.csproj")
        .WithReference(sql)
        .WithReference(kafka)
        .WithReference(serviceBus)
@@ -66,5 +76,13 @@ builder.AddDotnetProject("data-generator", "../src/data-generator/OrbitPay.DataG
        .WaitForCompletion(migrations)
        .WithArgs("--customers", "1000000", "--history", "1000000")
        .WithExplicitStart();   // só roda quando você clicar em ▶ no dashboard
+
+// Serviços enviam as métricas também ao Prometheus (receptor OTLP nativo)
+const string metricsEndpoint = "http://localhost:9090/api/v1/otlp/v1/metrics";
+foreach (var service in new[] { authorization, outboxRelay, statements, loyalty })
+{
+    service.WithEnvironment("ORBIT_METRICS_OTLP_ENDPOINT", metricsEndpoint)
+           .WaitFor(prometheus);
+}
 
 builder.Build().Run();

@@ -32,7 +32,10 @@ builder.Services.AddHttpClient<NetworkClient>(client =>
             FailureRatio = 0.5,                              // 50% de falhas...
             SamplingDuration = TimeSpan.FromSeconds(10),     // ...em 10 s...
             MinimumThroughput = 20,                          // ...com pelo menos 20 chamadas
-            BreakDuration = TimeSpan.FromSeconds(15)
+            BreakDuration = TimeSpan.FromSeconds(15),
+            OnOpened = _ => { NetworkCircuit.Set(1); return default; },
+            OnHalfOpened = _ => { NetworkCircuit.Set(2); return default; },
+            OnClosed = _ => { NetworkCircuit.Set(0); return default; }
         });
 
         pipeline.AddTimeout(TimeSpan.FromMilliseconds(300));          // por tentativa
@@ -41,6 +44,7 @@ builder.Services.AddHttpClient<NetworkClient>(client =>
 builder.Services.AddOpenTelemetry().WithMetrics(m => m.AddMeter("Polly", AuthorizationHandler.TelemetryName));
 
 var app = builder.Build();
+NetworkCircuit.Initialize();
 
 app.MapDefaultEndpoints();
 if (app.Environment.IsDevelopment())

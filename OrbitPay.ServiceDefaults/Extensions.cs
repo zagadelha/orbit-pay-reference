@@ -5,6 +5,8 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ServiceDiscovery;
 using OpenTelemetry;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
@@ -80,11 +82,38 @@ public static class Extensions
 
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
-        var useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
-
-        if (useOtlpExporter)
+        // 1. Dashboard do Aspire: traces, métricas e logs (variáveis OTEL_EXPORTER_OTLP_*).
+        //    Exportadores por sinal, porque UseOtlpExporter() não pode ser combinado
+        //    com um segundo exportador de métricas (lança exceção na subida).
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            builder.Services.AddOpenTelemetry()
+                .WithTracing(tracing => tracing.AddOtlpExporter())
+                .WithMetrics(metrics => metrics.AddOtlpExporter());
+            builder.Logging.AddOpenTelemetry(logging => logging.AddOtlpExporter());
+        }
+
+        // 2. Prometheus: métricas a cada 5 s, guardadas para os painéis e o run.json do replay.
+        var metricsEndpoint = builder.Configuration["ORBIT_METRICS_OTLP_ENDPOINT"];
+        if (!string.IsNullOrWhiteSpace(metricsEndpoint))
+        {
+            builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics
+                .AddMeter("OrbitPay.*")
+                // Buckets finos perto das metas (200 ms e 2 s), para o p99 sair preciso
+                .AddView("orbit.authorization.duration", new ExplicitBucketHistogramConfiguration
+                {
+                    Boundaries = [5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 125, 150, 175, 200, 250, 300, 400, 500, 650, 800, 1000, 1500, 2000]
+                })
+                .AddView("orbit.statements.projection_delay", new ExplicitBucketHistogramConfiguration
+                {
+                    Boundaries = [100, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 30000]
+                })
+                .AddOtlpExporter("prometheus", (exporter, reader) =>
+                {
+                    exporter.Endpoint = new Uri(metricsEndpoint);
+                    exporter.Protocol = OtlpExportProtocol.HttpProtobuf;
+                    reader.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000;
+                }));
         }
 
         // Uncomment the following lines to enable the Azure Monitor exporter (requires the Azure.Monitor.OpenTelemetry.AspNetCore package)

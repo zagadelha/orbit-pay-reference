@@ -1,0 +1,9 @@
+# Prometheus do Orbit Pay: recebe métricas via OTLP (--web.enable-otlp-receiver).
+# O atributo service.name de cada serviço vira o rótulo "job".
+global:
+  scrape_interval: 15s
+
+storage:
+  tsdb:
+    # Métricas enviadas via OTLP podem chegar com pequeno atraso
+    out_of_order_time_window: 30m
