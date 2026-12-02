@@ -1,6 +1,7 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var sql = builder.AddSqlServer("sql")
+var sql = builder.AddSqlServer("sql", port: 14330)
+                 .WithEnvironment("MSSQL_MEMORY_LIMIT_MB", "4096")   // no máximo 4 GB
                  .WithDataVolume()
                  .AddDatabase("orbitdb");
 
@@ -11,10 +12,10 @@ var kafka = builder.AddKafka("kafka")
                    .WithDataVolume();
 
 var cosmos = builder.AddAzureCosmosDB("cosmos")
-                    .RunAsEmulator(emulator => emulator.WithLifetime(ContainerLifetime.Persistent));
+                    .RunAsEmulator();
 
 var serviceBus = builder.AddAzureServiceBus("servicebus")
-                        .RunAsEmulator(emulator => emulator.WithLifetime(ContainerLifetime.Persistent));
+                        .RunAsEmulator();
 
 var migrations = builder.AddDotnetProject("migrations", "../src/migrations/OrbitPay.Migrations.csproj")
                         .WithReference(sql)
@@ -59,5 +60,11 @@ builder.AddDotnetProject("loyalty", "../src/services/loyalty/OrbitPay.Loyalty.cs
        .WaitForCompletion(migrations)
        .WaitFor(kafka)
        .WaitFor(serviceBus);
+
+builder.AddDotnetProject("data-generator", "../src/data-generator/OrbitPay.DataGenerator.csproj")
+       .WithReference(sql)
+       .WaitForCompletion(migrations)
+       .WithArgs("--customers", "1000000", "--history", "1000000")
+       .WithExplicitStart();   // só roda quando você clicar em ▶ no dashboard
 
 builder.Build().Run();

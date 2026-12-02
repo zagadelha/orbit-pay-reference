@@ -3,9 +3,9 @@
 ### 1. Aprovação (conta 1: 1000 → 900)
 POST {{base}}/v1/authorizations
 Content-Type: application/json
-Idempotency-Key: teste-024
+Idempotency-Key: teste-025
 
-{ "cardToken": "tok_demo_0001", "amount": 100.00, "currency": "EUR", "merchantId": "m_0001", "mcc": "5411" }
+{ "cardToken": "tok_8a80ff8cc386f928d6d40ee6", "amount": 100.00, "currency": "EUR", "merchantId": "m_0001", "mcc": "5411" }
 
 ### 2. Mesma chave, mesmo corpo → deve devolver o MESMO authorizationId
 POST {{base}}/v1/authorizations
@@ -90,3 +90,11 @@ GET {{loyalty}}/v1/loyalty/1/redemptions/b6eb6e19-aab4-3fb0-1ffa-4564cffd76f5
 
 ### Saldo de pontos
 GET {{loyalty}}/v1/loyalty/1
+
+
+### Autorização com cartão gerado
+POST {{base}}/v1/authorizations
+Content-Type: application/json
+Idempotency-Key: volume-{{$randomInt 1 999999}}
+
+{ "cardToken": "tok_812fc1c1ac007ca27e47283a", "amount": 10.00, "currency": "EUR", "merchantId": "mer_000001", "mcc": "5411" }
