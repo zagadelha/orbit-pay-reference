@@ -11,16 +11,31 @@ namespace OrbitPay.Authorization;
 
 public sealed class AuthorizationHandler(SqlConnection connection, NetworkClient network)
 {
-      public const string TelemetryName = "OrbitPay.Authorization";
+    public const string TelemetryName = "OrbitPay.Authorization";
     private const decimal StandInLimit = 50m;
 
     private static readonly Meter Meter = new(TelemetryName);
     private static readonly Counter<long> Authorizations = Meter.CreateCounter<long>("orbit.authorizations");
     private static readonly Counter<long> StandInApprovals = Meter.CreateCounter<long>("orbit.stip.approvals");
+    private static readonly Histogram<double> Duration = Meter.CreateHistogram<double>(
+        "orbit.authorization.duration", unit: "ms", description: "Duração da autorização, do pedido à resposta");
     
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<IResult> HandleAsync(string idempotencyKey, AuthorizationRequest request, CancellationToken ct)
+    {
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            return await AuthorizeAsync(idempotencyKey, request, ct);
+        }
+        finally
+        {
+            Duration.Record(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+    }
+
+    private async Task<IResult> AuthorizeAsync(string idempotencyKey, AuthorizationRequest request, CancellationToken ct)
     {
         var requestHash = SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(request, Json)));
 
