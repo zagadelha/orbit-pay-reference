@@ -1,0 +1,13 @@
+# Fonte de dados do Grafana: o Prometheus do Orbit Pay.
+# PROMETHEUS_URL vem do AppHost (endereço do container do Prometheus).
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: ${PROMETHEUS_URL}
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 5s   # mesma resolução do envio das métricas

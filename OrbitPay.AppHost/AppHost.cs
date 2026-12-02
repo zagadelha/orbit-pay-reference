@@ -17,6 +17,19 @@ var prometheus = builder.AddContainer("prometheus", "prom/prometheus", "v3.5.0")
                                   "--web.enable-otlp-receiver")
                         .WithHttpEndpoint(port: 9090, targetPort: 9090, name: "http");
 
+// Grafana: painéis versionados em infra/grafana (dashboard as code).
+// Acesso anônimo como Admin só serve para uso local: nunca expor este container.
+builder.AddContainer("grafana", "grafana/grafana", "11.6.0")
+       .WithBindMount("../infra/grafana/provisioning", "/etc/grafana/provisioning", isReadOnly: true)
+       .WithBindMount("../infra/grafana/dashboards", "/etc/grafana/dashboards", isReadOnly: true)
+       .WithEnvironment("PROMETHEUS_URL", prometheus.GetEndpoint("http"))
+       .WithEnvironment("GF_AUTH_ANONYMOUS_ENABLED", "true")
+       .WithEnvironment("GF_AUTH_ANONYMOUS_ORG_ROLE", "Admin")
+       .WithEnvironment("GF_AUTH_DISABLE_LOGIN_FORM", "true")
+       .WithEnvironment("GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH", "/etc/grafana/dashboards/live-ops.json")
+       .WithHttpEndpoint(port: 3000, targetPort: 3000, name: "http")
+       .WaitFor(prometheus);
+
 var kafka = builder.AddKafka("kafka")
                    .WithKafkaUI()
                    .WithDataVolume();

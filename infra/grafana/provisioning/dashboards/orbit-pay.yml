@@ -1,0 +1,10 @@
+# Painéis versionados no repositório (dashboard as code).
+# Edições feitas na interface se perdem ao reiniciar: exporte o JSON e salve em infra/grafana/dashboards.
+apiVersion: 1
+providers:
+  - name: orbit-pay
+    folder: Orbit Pay
+    type: file
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards
