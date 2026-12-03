@@ -22,7 +22,7 @@
     ]
   },
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "panels": [
     {
       "id": 1,
@@ -224,7 +224,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Taxa de aprovação",
+      "title": "Taxa de aprovação no período",
       "description": "Recusas incluem saldo insuficiente, cartão bloqueado e rede indisponível.",
       "datasource": {
         "type": "prometheus",
@@ -242,7 +242,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(orbit_authorizations_total{result=\"APPROVED\"}[$__rate_interval])) / sum(rate(orbit_authorizations_total[$__rate_interval])) * 100",
+          "expr": "(sum(increase(orbit_authorizations_total{result=\"APPROVED\"}[$__range])) or vector(0)) / sum(increase(orbit_authorizations_total[$__range])) * 100",
           "legendFormat": "",
           "refId": "A",
           "range": true,
@@ -273,7 +273,8 @@
               }
             ]
           },
-          "mappings": []
+          "mappings": [],
+          "noValue": "—"
         },
         "overrides": []
       },
@@ -296,7 +297,7 @@
       "id": 5,
       "type": "stat",
       "title": "Rede de cartões",
-      "description": "Estado do circuit breaker.",
+      "description": "Estado do circuit breaker. O painel reordena os estados (0 fechado, 1 meio-aberto, 2 aberto) para colorir por limites; a métrica orbit_circuit_state continua com 1 = aberto.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -313,7 +314,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(orbit_circuit_state)",
+          "expr": "max(orbit_circuit_state) * 2 - (max(orbit_circuit_state) == bool 2) * 3",
           "legendFormat": "",
           "refId": "A",
           "range": true,
@@ -333,6 +334,14 @@
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
               }
             ]
           },
@@ -346,13 +355,13 @@
                   "index": 0
                 },
                 "1": {
-                  "text": "Aberto",
-                  "color": "red",
+                  "text": "Meio-aberto",
+                  "color": "orange",
                   "index": 1
                 },
                 "2": {
-                  "text": "Meio-aberto",
-                  "color": "orange",
+                  "text": "Aberto",
+                  "color": "red",
                   "index": 2
                 }
               }
@@ -544,7 +553,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "Latência da autorização",
-      "description": "A faixa vermelha marca a meta de 200 ms.",
+      "description": "A linha tracejada marca a meta de 200 ms.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -604,7 +613,7 @@
             "spanNulls": false,
             "axisSoftMin": 0,
             "thresholdsStyle": {
-              "mode": "line+area"
+              "mode": "dashed"
             }
           },
           "thresholds": {
@@ -639,7 +648,7 @@
       "id": 9,
       "type": "state-timeline",
       "title": "Circuito da rede de cartões",
-      "description": "Estado do circuit breaker do Polly. Aberto: a autorização não chama a rede e o stand-in aprova compras abaixo de 50 €.",
+      "description": "Estado do circuit breaker do Polly. Aberto: a autorização não chama a rede e o stand-in aprova compras abaixo de 50 €. O painel reordena os estados (0 fechado, 1 meio-aberto, 2 aberto) para colorir por limites; a métrica orbit_circuit_state continua com 1 = aberto.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -656,7 +665,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(orbit_circuit_state)",
+          "expr": "max(orbit_circuit_state) * 2 - (max(orbit_circuit_state) == bool 2) * 3",
           "legendFormat": "Circuito",
           "refId": "A",
           "range": true,
@@ -674,6 +683,14 @@
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
               }
             ]
           },
@@ -687,13 +704,13 @@
                   "index": 0
                 },
                 "1": {
-                  "text": "Aberto",
-                  "color": "red",
+                  "text": "Meio-aberto",
+                  "color": "orange",
                   "index": 1
                 },
                 "2": {
-                  "text": "Meio-aberto",
-                  "color": "orange",
+                  "text": "Aberto",
+                  "color": "red",
                   "index": 2
                 }
               }
