@@ -1,0 +1,20 @@
+{
+  "phases": [
+    { "from": "2026-12-03T22:10:00Z", "to": "2026-12-03T22:14:00Z", "kind": "steady", "label": { "pt": "Tráfego normal", "en": "Normal traffic" } },
+    { "from": "2026-12-03T22:14:00Z", "to": "2026-12-03T22:18:00Z", "kind": "chaos", "label": { "pt": "Chaos: rede fora", "en": "Chaos: network down" } },
+    { "from": "2026-12-03T22:18:00Z", "to": "2026-12-03T22:30:00Z", "kind": "steady", "label": { "pt": "Recuperação", "en": "Recovery" } }
+  ],
+  "events": [
+    {
+      "at": "2026-12-03T22:14:00Z", "type": "chaos",
+      "title": { "pt": "Rede de cartões com 2 s de latência", "en": "Card network with 2 s latency" },
+      "detail": { "pt": "Falha injetada no simulador.", "en": "Fault injected in the simulator." }
+    }
+  ],
+  "summary": {
+    "duplicateCharges": 0,
+    "discrepancies": 0,
+    "negativeBalances": 0,
+    "costEur": null
+  }
+}

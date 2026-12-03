@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Folder for test data used in load tests
 load-tests/data/
+
+# Execuções exportadas localmente; publique só o run.json escolhido
+frontend/replay/run-*.json
