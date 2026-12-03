@@ -21,8 +21,11 @@ public sealed record Series(
         ["outboxPending"] = Array(OutboxPending, 0)
     };
 
+    // NaN (sem medida) vira null no JSON; o replay desenha uma lacuna.
     private static JsonArray Array(IEnumerable<double> values, int decimals) =>
-        new([.. values.Select(v => (JsonNode?)JsonValue.Create(decimals == 0 ? (double)Math.Round(v) : Math.Round(v, decimals)))]);
+        new([.. values.Select(v => double.IsNaN(v)
+            ? null
+            : (JsonNode?)JsonValue.Create(decimals == 0 ? Math.Round(v) : Math.Round(v, decimals)))]);
 }
 
 public static class Fill
@@ -31,12 +34,16 @@ public static class Fill
     public static double[] Zero(double[] values, int decimals) =>
         values.Select(v => double.IsNaN(v) ? 0 : Math.Round(Math.Max(0, v), decimals)).ToArray();
 
-    /// <summary>Medidas: sem amostra (sem tráfego) repete o último valor conhecido.</summary>
+    /// <summary>Latências e taxas: sem amostra significa sem tráfego, então fica sem valor (NaN).</summary>
+    public static double[] Gaps(double[] values, int decimals) =>
+        values.Select(v => double.IsNaN(v) ? double.NaN : Math.Round(v, decimals)).ToArray();
+
+    /// <summary>Gauges contínuos: sem amostra repete o último valor; antes da primeira amostra, zero.
+    /// Nunca copia um valor para trás no tempo.</summary>
     public static double[] Forward(double[] values, int decimals)
     {
         var result = new double[values.Length];
-        var first = values.FirstOrDefault(v => !double.IsNaN(v));
-        var last = double.IsNaN(first) ? 0 : first;
+        var last = 0d;
         for (var i = 0; i < values.Length; i++)
         {
             if (!double.IsNaN(values[i])) last = values[i];

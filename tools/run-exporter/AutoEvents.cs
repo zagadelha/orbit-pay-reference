@@ -31,13 +31,13 @@ public static class AutoEvents
         var peak = Array.IndexOf(s.Tps, s.Tps.Max());
         if (s.Tps[peak] > 0)
             yield return Event(s.T[peak], "phase", $"Pico de {s.Tps[peak]:0} TPS", $"Peak of {s.Tps[peak]:0} TPS",
-                $"Maior throughput da execução, com p99 de {s.P99[peak]:0} ms.",
-                $"Highest throughput of the run, with p99 at {s.P99[peak]:0} ms.");
+                double.IsNaN(s.P99[peak]) ? "Maior throughput da execução." : $"Maior throughput da execução, com p99 de {s.P99[peak]:0} ms.",
+                double.IsNaN(s.P99[peak]) ? "Highest throughput of the run." : $"Highest throughput of the run, with p99 at {s.P99[peak]:0} ms.");
 
         var breach = Array.FindIndex(s.ProjectionDelayP95Ms, v => v > ProjectionTargetMs);
         if (breach >= 0)
         {
-            var worst = s.ProjectionDelayP95Ms.Max();
+            var worst = s.ProjectionDelayP95Ms.Where(v => !double.IsNaN(v)).Max();
             yield return Event(s.T[breach], "finding", "Extrato acima da meta de 2 s", "Statement above the 2 s target",
                 $"O atraso p95 do extrato passou de 2 s e chegou a {worst / 1000:0.0} s.",
                 $"The p95 statement delay went above 2 s and reached {worst / 1000:0.0} s.");

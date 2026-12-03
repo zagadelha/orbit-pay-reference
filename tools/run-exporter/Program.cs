@@ -32,17 +32,18 @@ var circuit = await prometheus.RangeAsync("max(orbit_circuit_state)");
 var projection = await prometheus.RangeAsync(Quantile(0.95, "orbit_statements_projection_delay_milliseconds"));
 var pending = await prometheus.RangeAsync("max(orbit_outbox_pending)");
 
-// Contadores sem amostra = zero; medidas sem amostra = último valor conhecido.
+// Sem amostra: contadores viram zero; latências e taxas ficam vazias (sem tráfego não há medida);
+// gauges contínuos (circuito, outbox) repetem o último valor.
 var series = new Series(
     T: Enumerable.Range(0, options.Points).Select(i => i * options.StepSec).ToArray(),
     Tps: Fill.Zero(tps, 1),
-    P50: Fill.Forward(p50, 0),
-    P95: Fill.Forward(p95, 0),
-    P99: Fill.Forward(p99, 0),
-    ApprovedPct: Fill.Forward(approved, 1),
+    P50: Fill.Gaps(p50, 0),
+    P95: Fill.Gaps(p95, 0),
+    P99: Fill.Gaps(p99, 0),
+    ApprovedPct: Fill.Gaps(approved, 1),
     StipApprovals: Fill.Zero(stip, 0),
     Circuit: Fill.Forward(circuit, 0),
-    ProjectionDelayP95Ms: Fill.Forward(projection, 0),
+    ProjectionDelayP95Ms: Fill.Gaps(projection, 0),
     OutboxPending: Fill.Forward(pending, 0));
 
 if (series.Tps.All(v => v == 0))
