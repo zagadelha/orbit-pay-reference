@@ -22,7 +22,7 @@
     ]
   },
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "panels": [
     {
       "id": 1,
@@ -600,7 +600,7 @@
     {
       "id": 9,
       "type": "state-timeline",
-      "title": "Circuito da rede de cartões",
+      "title": "Circuito da rede de cartões · verde fechado · laranja meio-aberto · vermelho aberto",
       "description": "Estado do circuit breaker do Polly. Aberto: a autorização não chama a rede e o stand-in aprova compras abaixo de 50 €. O painel reordena os estados (0 fechado, 1 meio-aberto, 2 aberto) para colorir por limites; a métrica orbit_circuit_state continua com 1 = aberto.",
       "datasource": {
         "type": "prometheus",
@@ -677,7 +677,7 @@
         "overrides": []
       },
       "options": {
-        "showValue": "auto",
+        "showValue": "never",
         "mergeValues": true,
         "rowHeight": 0.8,
         "alignValue": "left",
