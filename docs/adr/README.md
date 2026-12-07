@@ -17,7 +17,7 @@ alternativas descartadas e as consequências assumidas.
 | --- | --- | --- |
 | [0001](0001-arquitetura-event-driven-com-cqrs.md) | Arquitetura event-driven com CQRS | Aceita |
 | [0002](0002-kafka-api-localmente-e-event-hubs-no-azure.md) | Kafka localmente e Event Hubs no Azure, pelo mesmo cliente | Aceita |
-| [0003](0003-container-apps-na-poc-e-aks-como-alvo.md) | Azure Container Apps na PoC e AKS como alvo de produção | Proposta |
+| [0003](0003-container-apps-na-poc-e-aks-como-alvo.md) | Azure Container Apps na PoC e AKS como alvo de produção | Substituída por [0011](0011-ambiente-efemero-e-replay-gravado.md) |
 | [0004](0004-outbox-transacional-e-idempotencia.md) | Outbox transacional e idempotência ponta a ponta | Aceita |
 | [0005](0005-dbup-e-dapper-no-caminho-critico.md) | DbUp e Dapper no caminho crítico | Aceita |
 | [0006](0006-banco-compartilhado-na-poc.md) | Banco SQL compartilhado entre serviços na PoC | Aceita (temporária) |
@@ -25,3 +25,4 @@ alternativas descartadas e as consequências assumidas.
 | [0008](0008-contratos-de-eventos-duplicados-por-servico.md) | Contratos de eventos duplicados em cada consumidor | Aceita (temporária) |
 | [0009](0009-eventos-no-kafka-e-comandos-no-service-bus.md) | Eventos no Kafka, comandos no Service Bus | Aceita |
 | [0010](0010-resiliencia-configurada-por-dependencia.md) | Resiliência configurada por dependência, com STIP | Aceita |
+| [0011](0011-ambiente-efemero-e-replay-gravado.md) | Ambiente efêmero e replay gravado em vez de ambiente 24/7 | Aceita |

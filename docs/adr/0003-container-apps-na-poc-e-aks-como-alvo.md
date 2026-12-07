@@ -1,6 +1,6 @@
 # ADR-0003: Azure Container Apps na PoC e AKS como alvo de produção
 
-- **Status:** Proposta
+- **Status:** Substituída por [ADR-0011](0011-ambiente-efemero-e-replay-gravado.md)
 - **Data:** 2026-11-30
 - **Decisores:** Marcio Gadelha
 
