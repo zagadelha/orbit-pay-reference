@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbit Pay Replay</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: consola de replay — barra do player fixa no topo, KPIs, gráficos à esquerda, arquitetura + linha do tempo à direita */
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #eef1f5;
+  --line: #dde2ea;
+  --grid: #e8ecf1;
+  --fg: #16202c;
+  --fg-2: #5a6676;
+  --fg-3: #8a94a3;
+  --accent: #257de0;
+  --accent-soft: rgba(37,125,224,.12);
+  --good: #0a8f1f;
+  --warning: #b97c00;
+  --critical: #dc3c3d;
+  --critical-soft: rgba(220,60,61,.10);
+  --chaos: #b2462a;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161d; --surface: #182029; --surface-2: #1f2933; --line: #2b3642; --grid: #232d38;
+    --fg: #e8edf3; --fg-2: #a3afbd; --fg-3: #74808f;
+    --accent: #338ced; --accent-soft: rgba(51,140,237,.18);
+    --good: #0aac23; --warning: #fbb315; --critical: #eb6263; --critical-soft: rgba(235,98,99,.16); --chaos: #f18a59;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161d; --surface: #182029; --surface-2: #1f2933; --line: #2b3642; --grid: #232d38;
+  --fg: #e8edf3; --fg-2: #a3afbd; --fg-3: #74808f;
+  --accent: #338ced; --accent-soft: rgba(51,140,237,.18);
+  --good: #0aac23; --warning: #fbb315; --critical: #eb6263; --critical-soft: rgba(235,98,99,.16); --chaos: #f18a59;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+
+/* Cabeçalho */
+header { padding-block: 28px 18px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.tag { border: 1px solid var(--warning); color: var(--warning); border-radius: 4px; padding: 1px 8px; }
+h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 700; letter-spacing: -.01em; margin-top: 10px; }
+.lede { color: var(--fg-2); max-width: 68ch; margin: 8px 0 0; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 14px; font-size: 13px; color: var(--fg-2); }
+.meta b { color: var(--fg); font-weight: 500; }
+
+/* Player */
+.player { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-block: 1px solid var(--line); }
+.player .wrap { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding-block: 10px; }
+.btn { font: 500 13px var(--font-body); background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--fg-3); }
+.btn:focus-visible, input:focus-visible, .ev:focus-visible, .mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 116px; }
+.speeds { display: flex; gap: 4px; }
+.speeds .btn { padding: 5px 9px; font-family: var(--font-mono); font-size: 12px; }
+.speeds .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.track { position: relative; height: 44px; min-width: 0; }
+.phases { position: absolute; inset: 6px 0 auto; height: 10px; display: flex; border-radius: 3px; overflow: hidden; }
+.phases span { height: 100%; }
+.track input[type=range] { position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 22px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; }
+.track input[type=range]::-webkit-slider-runnable-track { height: 22px; background: transparent; }
+.track input[type=range]::-moz-range-track { height: 22px; background: transparent; }
+.track input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 22px; background: var(--fg); border-radius: 2px; }
+.track input[type=range]::-moz-range-thumb { width: 4px; height: 22px; background: var(--fg); border: 0; border-radius: 2px; }
+.progress { position: absolute; left: 0; top: 6px; height: 10px; background: var(--accent); opacity: .35; border-radius: 3px 0 0 3px; pointer-events: none; }
+.marks { position: absolute; left: 0; right: 0; top: 24px; height: 18px; }
+.mark { position: absolute; transform: translateX(-50%); width: 12px; height: 12px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.mark::before { content: ""; position: absolute; inset: 2px; transform: rotate(45deg); background: var(--fg-2); border-radius: 1px; }
+.mark.chaos::before { background: var(--chaos); }
+.mark.finding::before { background: var(--warning); }
+.mark.result::before { background: var(--good); }
+.clock { font-family: var(--font-mono); font-size: 13px; color: var(--fg-2); white-space: nowrap; }
+.clock b { color: var(--fg); font-weight: 500; font-size: 15px; }
+.controls { display: flex; gap: 10px; align-items: center; }
+
+/* KPIs */
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 18px; }
+.kpi { background: var(--surface); padding: 14px 16px; min-width: 0; }
+.kpi .k { font-size: 12px; color: var(--fg-2); letter-spacing: .02em; }
+.kpi .v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: clamp(20px, 2.4vw, 28px); font-weight: 500; margin-top: 2px; white-space: nowrap; }
+.kpi .s { font-size: 12px; color: var(--fg-3); }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-body); font-size: 15px; font-weight: 600; padding: 3px 10px; border-radius: 999px; margin-top: 6px; }
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pill.closed { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.pill.open { color: var(--critical); background: var(--critical-soft); }
+.pill.half { color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+
+/* Corpo */
+.grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.panel + .panel { margin-top: 18px; }
+.panel h2 { font-size: 16px; font-weight: 600; }
+.panel .sub { color: var(--fg-2); font-size: 12.5px; margin: 2px 0 8px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart .tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-family: var(--font-mono); font-size: 12px; padding: 5px 8px; border-radius: 5px; white-space: nowrap; transform: translate(-50%, -100%); top: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--fg-2); margin-top: 6px; }
+.legend i { display: inline-block; width: 12px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; }
+
+/* Arquitetura */
+.arch svg { width: 100%; display: block; }
+.arch text { font-family: var(--font-body); }
+.flow { stroke-dasharray: 3 7; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -20; } }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+
+/* Linha do tempo */
+.events { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; }
+.ev { display: grid; grid-template-columns: 58px 12px minmax(0, 1fr); gap: 10px; align-items: start; padding: 7px 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+.ev:hover { background: var(--surface-2); }
+.ev .t { font-family: var(--font-mono); font-size: 12px; color: var(--fg-2); padding-top: 1px; }
+.ev .d { width: 9px; height: 9px; transform: rotate(45deg); background: var(--fg-2); margin-top: 6px; border-radius: 1px; }
+.ev.chaos .d { background: var(--chaos); }
+.ev.finding .d { background: var(--warning); }
+.ev.result .d { background: var(--good); }
+.ev .title { font-weight: 500; }
+.ev .detail { color: var(--fg-2); font-size: 12.5px; }
+.ev.future { opacity: .38; }
+.ev.current { border-color: var(--line); background: var(--surface-2); }
+
+/* Resultado */
+.result { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 10px; }
+.result div { min-width: 0; }
+.result .v { font-family: var(--font-mono); font-size: 22px; font-weight: 500; }
+.result .k { font-size: 12.5px; color: var(--fg-2); }
+.ok { color: var(--good); }
+details { margin-top: 18px; }
+summary { cursor: pointer; font-weight: 500; }
+.scroll { overflow-x: auto; margin-top: 10px; }
+table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+th, td { text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--grid); font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+th { color: var(--fg-2); font-family: var(--font-body); font-weight: 500; }
+th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
+pre { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 12px; overflow-x: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.55; }
+footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
+
+@media (max-width: 980px) {
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .result { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .player .wrap { grid-template-columns: 1fr; gap: 8px; }
+  .controls { justify-content: space-between; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<style>
+.lang { display: inline-flex; margin-left: auto; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.lang button { font: 500 12px var(--font-mono); background: var(--surface); color: var(--fg-2); border: 0; padding: 4px 10px; cursor: pointer; letter-spacing: .04em; }
+.lang button + button { border-left: 1px solid var(--line); }
+.lang button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.lang button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.eyebrow { width: 100%; }
+.caption { border-top: 1px solid var(--line); background: var(--surface-2); }
+.caption .wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; padding-block: 10px; grid-template-areas: "t title" "t detail"; }
+.caption .ct { grid-area: t; font-family: var(--font-mono); font-size: 12px; color: var(--fg-2); display: flex; align-items: center; gap: 8px; padding-top: 2px; white-space: nowrap; }
+.caption .ct i { width: 10px; height: 10px; transform: rotate(45deg); background: var(--fg-2); border-radius: 1px; display: inline-block; }
+.caption.chaos .ct i { background: var(--chaos); }
+.caption.finding .ct i { background: var(--warning); }
+.caption.result .ct i { background: var(--good); }
+.caption .ctitle { grid-area: title; font-family: var(--font-display); font-weight: 600; font-size: 15px; }
+.caption .cdetail { grid-area: detail; color: var(--fg-2); font-size: 13px; max-width: 95ch; }
+.caption.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0% { background: var(--accent-soft); } 100% { background: var(--surface-2); } }
+.caption.chaos.flash { animation-name: flashc; }
+@keyframes flashc { 0% { background: var(--critical-soft); } 100% { background: var(--surface-2); } }
+@media (prefers-reduced-motion: reduce) { .caption.flash { animation: none; } }
+@media (max-width: 620px) { .caption .wrap { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "title" "detail"; } }
+</style>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow"><span data-i18n="eyebrow"></span><span class="tag" data-i18n="tag"></span>
+      <span class="lang" role="group" aria-label="Idioma / Language"><button type="button" data-lang="pt" aria-pressed="true">PT</button><button type="button" data-lang="en" aria-pressed="false">EN</button></span>
+    </div>
+    <h1 data-i18n="h1"></h1>
+    <p class="lede" data-i18n="lede"></p>
+    <div class="meta">
+      <span><span data-i18n="mRun"></span> <b class="mono" id="m-run"></b></span>
+      <span><span data-i18n="mDate"></span> <b id="m-date"></b></span>
+      <span><span data-i18n="mEnv"></span> <b id="m-env"></b></span>
+      <span><span data-i18n="mDur"></span> <b class="mono" id="m-dur"></b></span>
+    </div>
+  </div>
+</header>
+
+<div class="player" role="region" data-i18n-aria="playerAria">
+  <div class="wrap">
+    <div class="controls">
+      <button class="btn primary" id="play" type="button"></button>
+      <div class="speeds" role="group" data-i18n-aria="speedAria">
+        <button class="btn" type="button" data-speed="10" aria-pressed="false">10×</button>
+        <button class="btn" type="button" data-speed="30" aria-pressed="true">30×</button>
+        <button class="btn" type="button" data-speed="60" aria-pressed="false">60×</button>
+      </div>
+    </div>
+    <div class="track">
+      <div class="phases" id="phases" aria-hidden="true"></div>
+      <div class="progress" id="progress"></div>
+      <input type="range" id="scrub" min="0" value="0" step="1" data-i18n-aria="scrubAria">
+      <div class="marks" id="marks"></div>
+    </div>
+    <div class="clock"><b id="clock">T+00:00</b> / <span id="total"></span></div>
+  </div>
+  <div class="caption" id="caption" aria-live="polite">
+    <div class="wrap">
+      <div class="ct"><i></i><span id="cap-t"></span></div>
+      <div class="ctitle" id="cap-title"></div>
+      <div class="cdetail" id="cap-detail"></div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section class="kpis" data-i18n-aria="kpisAria">
+    <div class="kpi"><div class="k" data-i18n="kTotal"></div><div class="v" id="k-total">0</div><div class="s" data-i18n="kTotalS"></div></div>
+    <div class="kpi"><div class="k" data-i18n="kTps"></div><div class="v"><span id="k-tps">0</span> <span style="font-size:.55em;color:var(--fg-2)">TPS</span></div><div class="s" data-i18n="kTpsS"></div></div>
+    <div class="kpi"><div class="k" data-i18n="kP99"></div><div class="v"><span id="k-p99">0</span> <span style="font-size:.55em;color:var(--fg-2)">ms</span></div><div class="s" id="k-p99-s"></div></div>
+    <div class="kpi"><div class="k" data-i18n="kAppr"></div><div class="v"><span id="k-appr">0</span><span style="font-size:.55em;color:var(--fg-2)">%</span></div><div class="s" id="k-appr-s"></div></div>
+    <div class="kpi"><div class="k" data-i18n="kCirc"></div><div><span class="pill closed" id="k-circ"></span></div><div class="s" id="k-circ-s"></div></div>
+    <div class="kpi"><div class="k" data-i18n="kStip"></div><div class="v" id="k-stip">0</div><div class="s" data-i18n="kStipS"></div></div>
+  </section>
+
+  <div class="grid">
+    <div>
+      <section class="panel">
+        <h2>Throughput</h2>
+        <p class="sub" data-i18n="tpsSub"></p>
+        <div class="chart" id="c-tps"></div>
+        <div class="legend"><span><i style="background:var(--accent)"></i>TPS</span><span><i style="background:var(--critical-soft);border:1px solid var(--critical)"></i><span data-i18n="legOpen"></span></span></div>
+      </section>
+      <section class="panel">
+        <h2 data-i18n="p99Title"></h2>
+        <p class="sub" data-i18n="p99Sub"></p>
+        <div class="chart" id="c-p99"></div>
+        <div class="legend"><span><i style="background:var(--accent)"></i>p99 (ms)</span><span><i style="background:transparent;border-top:2px dashed var(--fg-2);height:0;border-radius:0"></i><span data-i18n="leg200"></span></span></div>
+      </section>
+      <section class="panel">
+        <h2 data-i18n="projTitle"></h2>
+        <p class="sub" data-i18n="projSub"></p>
+        <div class="chart" id="c-proj"></div>
+        <div class="legend"><span><i style="background:var(--accent)"></i><span data-i18n="legProj"></span></span><span><i style="background:transparent;border-top:2px dashed var(--fg-2);height:0;border-radius:0"></i><span data-i18n="leg2s"></span></span></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel arch">
+        <h2 data-i18n="archTitle"></h2>
+        <p class="sub" data-i18n="archSub"></p>
+        <svg id="arch" viewBox="0 0 360 330" role="img"></svg>
+      </section>
+      <section class="panel">
+        <h2 data-i18n="tlTitle"></h2>
+        <p class="sub" data-i18n="tlSub"></p>
+        <ol class="events" id="events"></ol>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" style="margin-top:18px">
+    <h2 data-i18n="resTitle"></h2>
+    <p class="sub" data-i18n="resSub"></p>
+    <div class="result" id="result"></div>
+
+    <details>
+      <summary data-i18n="perMin"></summary>
+      <div class="scroll"><table id="table"></table></div>
+    </details>
+    <details>
+      <summary data-i18n="fmtTitle"></summary>
+      <p class="sub" style="margin-top:8px" data-i18n-html="fmtText"></p>
+      <pre id="schema"></pre>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap" data-i18n="footer"></div>
+</footer>
+
+<script>
+(() => {
+  // ---------- 0. Textos (PT / EN) ----------
+  const I18N = {
+    pt: {
+      eyebrow: "Orbit Pay · arquitetura de referência", tag: "Protótipo · dados de exemplo", h1: "Replay do teste de carga",
+      lede: "Gravação de um teste completo: um emissor de cartões com 1 milhão de clientes, tráfego até 800 transações por segundo e a rede de cartões derrubada de propósito no meio do teste. Reproduza o teste, pause em qualquer momento ou clique num evento da linha do tempo.",
+      mRun: "Execução", mDate: "Data", mEnv: "Ambiente", mDur: "Duração",
+      play: "▶ Reproduzir", pause: "❚❚ Pausar", resume: "▶ Continuar",
+      playerAria: "Controles do replay", speedAria: "Velocidade", scrubAria: "Posição no teste", kpisAria: "Indicadores no instante atual",
+      kTotal: "Transações processadas", kTotalS: "desde o início do teste", kTps: "Throughput agora", kTpsS: "média 10M/mês ≈ 3,9 TPS",
+      kP99: "Latência p99 da autorização", p99Ok: "meta < 200 ms", p99Bad: "acima da meta de 200 ms",
+      kAppr: "Taxa de aprovação", apprOk: "recusas por saldo e regras", apprStip: "compras ≥ 50 € recusadas (rede fora)",
+      kCirc: "Rede de cartões (circuito)", circ: ["Fechado", "Aberto", "Meio-aberto"],
+      circS: ["chamadas normais à rede", "falha rápida, sem chamar a rede", "chamada de teste em andamento"], circTimeouts: "timeouts em série",
+      kStip: "Aprovações em stand-in", kStipS: "compras < 50 € com a rede fora",
+      tpsSub: "Autorizações por segundo, médias a cada 5 s", legOpen: "Circuito aberto (rede de cartões fora)",
+      p99Title: "Latência p99 da autorização", p99Sub: "Do pedido HTTP à resposta, incluindo SQL e rede de cartões", leg200: "Meta 200 ms",
+      projTitle: "Atraso do extrato", projSub: "p95 do tempo entre a autorização e o lançamento no extrato (Cosmos DB)", legProj: "Atraso p95 (s)", leg2s: "Meta 2 s",
+      archTitle: "Arquitetura em tempo real", archSub: "Estado de cada componente no instante atual",
+      archAria: "Diagrama: canais chamam a Authorization, que consulta a rede de cartões e grava no SQL; o outbox relay publica no Kafka, consumido por Statements e Loyalty",
+      nIn: "Canais (k6)", nNet: "Rede de cartões", nStm: "Statements → Cosmos", nLoy: "Loyalty → pontos",
+      netOpen: "circuito aberto", netSlow: "latência 2 s", netHalf: "meio-aberto", commits: "commits/s", pending: "pendentes", partitions: "8 partições", delay: "atraso", idem: "idempotente",
+      tlTitle: "Linha do tempo", tlSub: "Clique num evento para ir até ele",
+      resTitle: "Resultado ao final do teste", resSub: "Reconciliação entre a fonte (SQL) e as projeções (Cosmos DB, pontos de fidelidade)",
+      res: ["transações processadas", "pico de throughput", "p99 máximo no pico (meta 200 ms)", "aprovações em stand-in com a rede fora", "cobranças duplicadas", "divergências SQL × Cosmos × Loyalty", "contas com saldo negativo", "custo da execução"],
+      toMeasure: "a medir",
+      perMin: "Dados por minuto", th: ["Minuto", "TPS médio", "p99 máx. (ms)", "Aprovação (%)", "Atraso extrato máx. (s)", "Circuito"], circRow: ["fechado", "aberto", "meio-aberto"],
+      fmtTitle: "Formato dos dados exportados pelo teste",
+      fmtText: "O teste real grava um arquivo <span class=\"mono\">run.json</span> neste formato. A página lê apenas esse arquivo; aqui ele é gerado com valores de exemplo.",
+      footer: "Orbit Pay é um projeto fictício e didático, sem vínculo com nenhuma empresa. Todos os dados são sintéticos. Neste protótipo, as séries são geradas a partir do roteiro do teste para validar o visual; a versão final usa a telemetria gravada na execução real.",
+      chartTps: "Gráfico de throughput em TPS ao longo do teste", chartP99: "Gráfico da latência p99 da autorização em milissegundos", chartProj: "Gráfico do atraso p95 do extrato em segundos",
+      goTo: "Ir para", min: "min",
+      tagReal: "Gravação de teste real",
+      ledeReal: "Gravação de um teste real: um emissor de cartões com 1 milhão de clientes e tráfego até {peak} transações por segundo. Reproduza o teste, pause em qualquer momento ou clique num evento da linha do tempo.",
+      fmtTextReal: "Esta página lê o arquivo <span class=\"mono\">run.json</span>, exportado do Prometheus ao final do teste. Abaixo, a estrutura do arquivo com os primeiros valores de cada série.",
+      footerReal: "Orbit Pay é um projeto fictício e didático, sem vínculo com nenhuma empresa. Clientes e cartões são sintéticos; as séries são a telemetria gravada durante a execução e exportada do Prometheus."
+    },
+    en: {
+      eyebrow: "Orbit Pay · reference architecture", tag: "Prototype · sample data", h1: "Load test replay",
+      lede: "Recording of a full test: a card issuer with 1 million customers, traffic up to 800 transactions per second, and the card network deliberately taken down mid-test. Play the test, pause at any moment, or click an event on the timeline.",
+      mRun: "Run", mDate: "Date", mEnv: "Environment", mDur: "Duration",
+      play: "▶ Play", pause: "❚❚ Pause", resume: "▶ Resume",
+      playerAria: "Replay controls", speedAria: "Speed", scrubAria: "Position in the test", kpisAria: "Indicators at the current moment",
+      kTotal: "Transactions processed", kTotalS: "since the test started", kTps: "Current throughput", kTpsS: "10M/month average ≈ 3.9 TPS",
+      kP99: "Authorization p99 latency", p99Ok: "target < 200 ms", p99Bad: "above the 200 ms target",
+      kAppr: "Approval rate", apprOk: "declines for balance and rules", apprStip: "purchases ≥ €50 declined (network down)",
+      kCirc: "Card network (circuit)", circ: ["Closed", "Open", "Half-open"],
+      circS: ["normal calls to the network", "fails fast, without calling the network", "probe call in progress"], circTimeouts: "consecutive timeouts",
+      kStip: "Stand-in approvals", kStipS: "purchases < €50 while the network is down",
+      tpsSub: "Authorizations per second, 5 s averages", legOpen: "Circuit open (card network down)",
+      p99Title: "Authorization p99 latency", p99Sub: "From HTTP request to response, including SQL and the card network", leg200: "Target 200 ms",
+      projTitle: "Statement delay", projSub: "p95 time from authorization to the statement entry (Cosmos DB)", legProj: "p95 delay (s)", leg2s: "Target 2 s",
+      archTitle: "Live architecture", archSub: "State of each component at the current moment",
+      archAria: "Diagram: channels call Authorization, which queries the card network and writes to SQL; the outbox relay publishes to Kafka, consumed by Statements and Loyalty",
+      nIn: "Channels (k6)", nNet: "Card network", nStm: "Statements → Cosmos", nLoy: "Loyalty → points",
+      netOpen: "circuit open", netSlow: "2 s latency", netHalf: "half-open", commits: "commits/s", pending: "pending", partitions: "8 partitions", delay: "delay", idem: "idempotent",
+      tlTitle: "Timeline", tlSub: "Click an event to jump to it",
+      resTitle: "Result at the end of the test", resSub: "Reconciliation between the source (SQL) and the projections (Cosmos DB, loyalty points)",
+      res: ["transactions processed", "peak throughput", "max p99 at peak (target 200 ms)", "stand-in approvals while the network was down", "duplicate charges", "SQL × Cosmos × Loyalty discrepancies", "accounts with a negative balance", "cost of the run"],
+      toMeasure: "to be measured",
+      perMin: "Per-minute data", th: ["Minute", "Avg TPS", "Max p99 (ms)", "Approval (%)", "Max statement delay (s)", "Circuit"], circRow: ["closed", "open", "half-open"],
+      fmtTitle: "Data format exported by the test",
+      fmtText: "The real test writes a <span class=\"mono\">run.json</span> file in this format. The page only reads that file; here it is generated with sample values.",
+      footer: "Orbit Pay is a fictional, educational project with no affiliation to any company. All data is synthetic. In this prototype the series are generated from the test script to validate the design; the final version uses telemetry recorded during the real run.",
+      chartTps: "Chart of throughput in TPS over the test", chartP99: "Chart of authorization p99 latency in milliseconds", chartProj: "Chart of p95 statement delay in seconds",
+      goTo: "Go to", min: "min",
+      tagReal: "Recording of a real test",
+      ledeReal: "Recording of a real test: a card issuer with 1 million customers and traffic up to {peak} transactions per second. Play the test, pause at any moment, or click an event on the timeline.",
+      fmtTextReal: "This page reads the <span class=\"mono\">run.json</span> file, exported from Prometheus at the end of the test. Below is the structure of the file with the first values of each series.",
+      footerReal: "Orbit Pay is a fictional, educational project with no affiliation to any company. Customers and cards are synthetic; the series are the telemetry recorded during the run and exported from Prometheus."
+    }
+  };
+  let lang = "pt";
+  try { const saved = localStorage.getItem("orbit-lang"); if (saved === "pt" || saved === "en") lang = saved; else if (!(navigator.language || "").toLowerCase().startsWith("pt")) lang = "en"; } catch (e) {}
+  if (location.hash === "#en" || location.hash === "#pt") lang = location.hash.slice(1);
+  const T = (k) => I18N[lang][k];
+
+  // ---------- 1. Dados de exemplo, usados quando não há run.json ao lado da página ----------
+  function sampleRun() {
+  const STEP = 5, DURATION = 40 * 60, N = DURATION / STEP;
+  let seed = 20261201;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const noise = (a) => (rnd() + rnd() + rnd() - 1.5) * a;
+  const lerp = (a, b, x) => a + (b - a) * Math.min(1, Math.max(0, x));
+  const targetTps = (t) => {
+    if (t < 300) return 50;
+    if (t < 540) return lerp(50, 500, (t - 300) / 240);
+    if (t < 1140) return 500;
+    if (t < 1260) return lerp(500, 100, (t - 1140) / 120);
+    if (t < 1800) return 100;
+    if (t < 1830) return lerp(100, 800, (t - 1800) / 30);
+    if (t < 1950) return 800;
+    if (t < 2010) return lerp(800, 50, (t - 1950) / 60);
+    return 50;
+  };
+  const NET_DOWN = 1320, CIRC_OPEN = 1328, NET_UP = 1560, CIRC_HALF = 1575, CIRC_CLOSED = 1580;
+  const circuitAt = (t) => t >= CIRC_OPEN && t < CIRC_HALF ? 1 : (t >= CIRC_HALF && t < CIRC_CLOSED ? 2 : 0);
+  const series = { t: [], tps: [], p50: [], p95: [], p99: [], approvedPct: [], stipApprovals: [], circuit: [], projectionDelayP95Ms: [], outboxPending: [] };
+  let backlog = 0; const CONSUMER_CAP = 780;
+  for (let i = 0; i < N; i++) {
+    const t = i * STEP, tps = Math.max(0, targetTps(t) * (1 + noise(0.05))), circ = circuitAt(t);
+    let p99 = 55 + tps * 0.19 + noise(12);
+    if (t >= NET_DOWN && t < CIRC_OPEN) p99 = 805 + noise(8); else if (circ === 1) p99 = 34 + tps * 0.04 + noise(4);
+    let appr = 92 + noise(1.2), stip = 0;
+    if (t >= NET_DOWN && t < CIRC_CLOSED) { appr = 66 + noise(2); stip = Math.round(tps * STEP * 0.62); }
+    backlog = Math.max(0, backlog + (tps - CONSUMER_CAP) * STEP);
+    const delay = 420 + tps * 1.1 + backlog / CONSUMER_CAP * 1000 + noise(60);
+    series.t.push(t); series.tps.push(+tps.toFixed(1));
+    series.p99.push(Math.round(Math.max(18, p99))); series.p95.push(Math.round(Math.max(12, p99 * 0.68))); series.p50.push(Math.round(Math.max(6, p99 * 0.31)));
+    series.approvedPct.push(+appr.toFixed(1)); series.stipApprovals.push(stip); series.circuit.push(circ);
+    series.projectionDelayP95Ms.push(Math.round(Math.max(250, delay))); series.outboxPending.push(Math.round(Math.max(0, tps * 0.22 + noise(10))));
+  }
+  return {
+    meta: { runId: "run-exemplo", startedAt: "2026-12-15T14:00:00Z", durationSec: DURATION, stepSec: STEP, environment: "Hetzner · 16 vCPU · 32 GB", dataset: { customers: 1000000, cards: 1300000 }, sample: true },
+    summary: { duplicateCharges: 0, discrepancies: 0, negativeBalances: 0, costEur: null },
+    phases: [
+      { from: 0, to: 300, kind: "steady", label: { pt: "Tráfego normal", en: "Normal traffic" } },
+      { from: 300, to: 540, kind: "ramp", label: { pt: "Rampa", en: "Ramp" } },
+      { from: 540, to: 1140, kind: "peak", label: { pt: "Pico 500 TPS", en: "Peak 500 TPS" } },
+      { from: 1140, to: 1320, kind: "ramp", label: { pt: "Descida", en: "Ramp down" } },
+      { from: 1320, to: 1580, kind: "chaos", label: { pt: "Chaos: rede fora", en: "Chaos: network down" } },
+      { from: 1580, to: 1800, kind: "steady", label: { pt: "Recuperação", en: "Recovery" } },
+      { from: 1800, to: 1950, kind: "peak", label: { pt: "Spike 800 TPS", en: "Spike 800 TPS" } },
+      { from: 1950, to: 2400, kind: "steady", label: { pt: "Drenagem e reconciliação", en: "Drain and reconciliation" } }
+    ],
+    events: [
+      { t: 0, type: "phase", title: { pt: "Teste iniciado", en: "Test started" }, detail: { pt: "Base carregada: 1.000.000 clientes e 1,3 M cartões. Tráfego a 50 TPS, 13× a média do mês.", en: "Dataset loaded: 1,000,000 customers and 1.3 M cards. Traffic at 50 TPS, 13× the monthly average." } },
+      { t: 300, type: "phase", title: { pt: "Rampa até 500 TPS", en: "Ramp to 500 TPS" }, detail: { pt: "O k6 aumenta a carga de 50 para 500 TPS em 4 minutos.", en: "k6 raises the load from 50 to 500 TPS in 4 minutes." } },
+      { t: 540, type: "phase", title: { pt: "Pico sustentado", en: "Sustained peak" }, detail: { pt: "500 TPS por 10 minutos. Meta: p99 da autorização abaixo de 200 ms.", en: "500 TPS for 10 minutes. Target: authorization p99 under 200 ms." } },
+      { t: 1320, type: "chaos", title: { pt: "Rede de cartões com 2 s de latência", en: "Card network with 2 s latency" }, detail: { pt: "Falha injetada no simulador. Cada tentativa é cortada em 300 ms; o orçamento total é de 800 ms.", en: "Fault injected in the simulator. Each attempt is cut at 300 ms; the total budget is 800 ms." } },
+      { t: 1328, type: "chaos", title: { pt: "Circuit breaker abre", en: "Circuit breaker opens" }, detail: { pt: "As chamadas à rede passam a falhar em microssegundos. O stand-in aprova compras abaixo de 50 € e recusa as maiores.", en: "Calls to the network now fail in microseconds. Stand-in processing approves purchases under €50 and declines larger ones." } },
+      { t: 1560, type: "phase", title: { pt: "Rede restabelecida", en: "Network restored" }, detail: { pt: "O simulador volta à latência normal de 40 ms.", en: "The simulator returns to its normal 40 ms latency." } },
+      { t: 1575, type: "phase", title: { pt: "Circuito meio-aberto, depois fechado", en: "Circuit half-open, then closed" }, detail: { pt: "A chamada de teste funciona e o tráfego volta a passar pela rede.", en: "The probe call succeeds and traffic flows through the network again." } },
+      { t: 1800, type: "chaos", title: { pt: "Spike: 100 → 800 TPS em 30 s", en: "Spike: 100 → 800 TPS in 30 s" }, detail: { pt: "Aumento brusco de tráfego, como na abertura de uma campanha promocional ou na meia-noite da Black Friday.", en: "A sudden traffic surge, like a promotional campaign going live or midnight on Black Friday." } },
+      { t: 1860, type: "finding", title: { pt: "Achado: extrato atrasa até ~4 s", en: "Finding: statement lags up to ~4 s" }, detail: { pt: "Acima de 780 TPS o consumidor do extrato acumula fila. A meta de p95 < 2 s é violada durante o spike e recuperada em seguida.", en: "Above 780 TPS the statement consumer builds a backlog. The p95 < 2 s target is breached during the spike and recovered afterwards." } },
+      { t: 1950, type: "phase", title: { pt: "Fim do spike", en: "Spike over" }, detail: { pt: "As filas drenam e o atraso do extrato volta abaixo de 1 s.", en: "Queues drain and the statement delay drops back below 1 s." } },
+      { t: 2370, type: "result", title: { pt: "Reconciliação: 0 divergências", en: "Reconciliation: 0 discrepancies" }, detail: { pt: "Autorizações no SQL, documentos no Cosmos DB e eventos aplicados no Loyalty batem um a um.", en: "Authorizations in SQL, documents in Cosmos DB and events applied by Loyalty match one to one." } }
+    ],
+    series
+  };
+
+  }
+
+  // ---------- 2. Monta a página a partir de um run (real ou de exemplo) ----------
+  function start(run) {
+  const STEP = run.meta.stepSec, DURATION = run.meta.durationSec, N = run.series.t.length;
+  if (!run.meta.sample) {
+    document.querySelector(".tag").dataset.i18n = "tagReal";
+    document.querySelector("footer .wrap").dataset.i18n = "footerReal";
+    document.querySelector("[data-i18n-html]").dataset.i18nHtml = "fmtTextReal";
+  }
+  const s = run.series;
+  const cum = []; s.tps.reduce((acc, v, i) => (cum[i] = acc + v * STEP), 0);
+  const cumStip = []; s.stipApprovals.reduce((acc, v, i) => (cumStip[i] = acc + v), 0);
+  let fmt, fmt1;
+  const setFormats = () => { const loc = lang === "pt" ? "pt-PT" : "en-GB"; fmt = new Intl.NumberFormat(loc); fmt1 = new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
+  setFormats();
+  const mmss = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+  const openRanges = []; { let start = null; s.circuit.forEach((c, i) => { if (c === 1 && start === null) start = s.t[i]; if (c !== 1 && start !== null) { openRanges.push([start, s.t[i]]); start = null; } }); if (start !== null) openRanges.push([start, DURATION]); }
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- 3. Player ----------
+  $("m-run").textContent = run.meta.runId;
+  $("m-dur").textContent = mmss(DURATION);
+  $("total").textContent = mmss(DURATION);
+  const phaseColor = { steady: "var(--grid)", ramp: "var(--fg-3)", peak: "var(--accent)", chaos: "var(--chaos)" };
+  const phaseOpacity = { steady: 1, ramp: .35, peak: .45, chaos: .55 };
+  const scrub = $("scrub"); scrub.max = N - 1;
+
+  // ---------- 4. Gráficos ----------
+  const NS = "http://www.w3.org/2000/svg";
+  function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; }
+  function makeChart(el, values, opts) {
+    const H = 170, padL = 44, padR = 10, padT = 10, padB = 24;
+    const vmax = niceMax(Math.max(...values.filter(v => v !== null), opts.ref || 0, 1) * 1.05);
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("role", "img");
+    const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true;
+    el.append(svg, tip);
+    let W = 600, curIdx = N - 1, hoverIdx = null;
+    const X = (t) => padL + t / DURATION * (W - padL - padR);
+    const Y = (v) => padT + (1 - v / vmax) * (H - padT - padB);
+    function draw() {
+      W = Math.max(280, el.clientWidth);
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H); svg.setAttribute("aria-label", T(opts.label));
+      let g = "";
+      const nowT = s.t[curIdx];
+      for (const [a, b] of openRanges) if (a <= nowT) { const end = Math.min(b, nowT + STEP); g += `<rect x="${X(a)}" y="${padT}" width="${X(end) - X(a)}" height="${H - padT - padB}" fill="var(--critical-soft)"/>`; }
+      const ticks = [1, 2, 2.5, 5].some(m => Math.abs(vmax / 4 / Math.pow(10, Math.floor(Math.log10(vmax / 4))) - m) < 1e-9) ? 4 : 5;
+      for (let k = 0; k <= ticks; k++) { const v = vmax / ticks * k, y = Y(v); g += `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--fg-3)" font-family="var(--font-mono)">${opts.tick(v)}</text>`; }
+      for (let m = 0; m <= DURATION / 60; m += 5) g += `<text x="${X(m * 60)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--fg-3)" font-family="var(--font-mono)">${m === 0 ? "0" : m + " " + T("min")}</text>`;
+      if (opts.ref) g += `<line x1="${padL}" x2="${W - padR}" y1="${Y(opts.ref)}" y2="${Y(opts.ref)}" stroke="var(--fg-2)" stroke-width="1.25" stroke-dasharray="5 4"/>`;
+      // Trechos contínuos: um valor null (sem tráfego, sem medida) interrompe a linha
+      const segments = []; let seg = [];
+      for (let i = 0; i <= curIdx; i++) {
+        if (values[i] === null) { if (seg.length) segments.push(seg); seg = []; continue; }
+        seg.push([X(s.t[i]).toFixed(1), Y(values[i]).toFixed(1)]);
+      }
+      if (seg.length) segments.push(seg);
+      for (const p of segments) {
+        if (p.length === 1) { g += `<circle cx="${p[0][0]}" cy="${p[0][1]}" r="2" fill="var(--accent)"/>`; continue; }
+        const line = p.map(([x, y]) => `${x},${y}`).join(" L");
+        g += `<path d="M${p[0][0]},${Y(0)} L${line} L${p[p.length - 1][0]},${Y(0)} Z" fill="var(--accent-soft)" stroke="none"/>`;
+        g += `<path d="M${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
+      }
+      const cx = X(s.t[curIdx]);
+      g += `<line x1="${cx}" x2="${cx}" y1="${padT}" y2="${H - padB}" stroke="var(--fg)" stroke-width="1" opacity=".35"/>`;
+      if (values[curIdx] !== null) g += `<circle cx="${cx}" cy="${Y(values[curIdx])}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`;
+      if (hoverIdx !== null && hoverIdx <= curIdx) {
+        const hv = values[hoverIdx], hx = X(s.t[hoverIdx]), hy = Y(hv === null ? 0 : hv);
+        g += `<line x1="${hx}" x2="${hx}" y1="${padT}" y2="${H - padB}" stroke="var(--fg-2)" stroke-dasharray="2 3"/><circle cx="${hx}" cy="${hy}" r="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>`;
+        tip.hidden = false; tip.style.left = `${Math.min(Math.max(hx, 70), W - 70)}px`; tip.style.top = `${hy - 10}px`;
+        tip.textContent = `T+${mmss(s.t[hoverIdx])} · ${hv === null ? "—" : opts.fmt(hv)}`;
+      } else tip.hidden = true;
+      svg.innerHTML = g;
+    }
+    svg.addEventListener("pointermove", (e) => { const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; const i = Math.round((x - padL) / (W - padL - padR) * (N - 1)); hoverIdx = i >= 0 && i < N ? i : null; draw(); });
+    svg.addEventListener("pointerleave", () => { hoverIdx = null; draw(); });
+    new ResizeObserver(draw).observe(el);
+    return { set(i) { curIdx = i; draw(); } };
+  }
+  const projSec = s.projectionDelayP95Ms.map(v => v === null ? null : v / 1000);
+  const charts = [
+    makeChart($("c-tps"), s.tps, { label: "chartTps", tick: v => fmt.format(v), fmt: v => `${fmt.format(Math.round(v))} TPS` }),
+    makeChart($("c-p99"), s.p99, { label: "chartP99", ref: 200, tick: v => fmt.format(v), fmt: v => `${fmt.format(v)} ms` }),
+    makeChart($("c-proj"), projSec, { label: "chartProj", ref: 2, tick: v => fmt1.format(v), fmt: v => `${fmt1.format(v)} s` })
+  ];
+
+  // ---------- 5. Arquitetura ----------
+  const arch = $("arch");
+  const node = (x, y, w, id) => `<g><rect id="${id}-box" x="${x}" y="${y}" width="${w}" height="46" rx="7" fill="var(--surface)" stroke="var(--fg-3)" stroke-width="1.25"/>
+      <text id="${id}-l" x="${x + 10}" y="${y + 19}" font-size="12.5" font-weight="600" fill="var(--fg)"></text>
+      <text id="${id}-m" x="${x + 10}" y="${y + 36}" font-size="11.5" fill="var(--fg-2)" font-family="var(--font-mono)"></text></g>`;
+  const edge = (d, id) => `<path d="${d}" fill="none" stroke="var(--line)" stroke-width="2"/><path id="${id}" class="flow" d="${d}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  arch.innerHTML = `${edge("M88 46 V78", "e-in")}${edge("M168 101 H200", "e-net")}${edge("M88 124 V156", "e-sql")}${edge("M88 202 V234", "e-relay")}${edge("M168 257 H200", "e-kafka")}${edge("M280 234 V212", "e-stm")}${edge("M276 280 V284", "e-loy")}
+    ${node(8, 0, 160, "n-in")}${node(8, 78, 160, "n-auth")}${node(200, 78, 152, "n-net")}${node(8, 156, 160, "n-sql")}${node(8, 234, 160, "n-relay")}${node(200, 234, 152, "n-kafka")}${node(200, 166, 152, "n-stm")}${node(200, 284, 152, "n-loy")}`;
+  const A = (id) => arch.querySelector("#" + id);
+  function setArch(i) {
+    const tps = s.tps[i], c = s.circuit[i], t = s.t[i], netDown = c !== 0;
+    const dur = Math.max(0.25, Math.min(3, 60 / Math.max(tps, 1)));
+    arch.querySelectorAll(".flow").forEach(p => { p.style.animationDuration = `${dur}s`; p.style.opacity = tps > 1 ? 1 : 0; });
+    const net = A("e-net"); net.style.stroke = c === 1 ? "var(--critical)" : (netDown ? "var(--warning)" : "var(--accent)"); net.style.opacity = c === 1 ? .25 : 1;
+    A("n-net-box").setAttribute("stroke", c === 1 || netDown ? "var(--critical)" : "var(--fg-3)"); A("n-net-box").setAttribute("stroke-width", c === 1 || netDown ? 2 : 1.25);
+    const delay = s.projectionDelayP95Ms[i];
+    A("n-stm-box").setAttribute("stroke", delay !== null && delay > 2000 ? "var(--warning)" : "var(--fg-3)"); A("n-stm-box").setAttribute("stroke-width", delay > 2000 ? 2 : 1.25);
+    A("n-in-l").textContent = T("nIn"); A("n-auth-l").textContent = "Authorization"; A("n-net-l").textContent = T("nNet"); A("n-sql-l").textContent = "SQL + outbox";
+    A("n-relay-l").textContent = "Outbox relay"; A("n-kafka-l").textContent = "Kafka"; A("n-stm-l").textContent = T("nStm"); A("n-loy-l").textContent = T("nLoy");
+    A("n-in-m").textContent = `${fmt.format(Math.round(tps))} TPS`;
+    A("n-auth-m").textContent = s.p99[i] === null ? "p99 —" : `p99 ${fmt.format(s.p99[i])} ms`;
+    A("n-net-m").textContent = c === 1 ? T("netOpen") : (netDown ? T("netSlow") : (c === 2 ? T("netHalf") : "40 ms"));
+    A("n-sql-m").textContent = `${fmt.format(Math.round(tps))} ${T("commits")}`;
+    A("n-relay-m").textContent = `${T("pending")} ${fmt.format(s.outboxPending[i])}`;
+    A("n-kafka-m").textContent = T("partitions");
+    A("n-stm-m").textContent = delay === null ? `${T("delay")} —` : `${T("delay")} ${fmt1.format(delay / 1000)} s`;
+    A("n-loy-m").textContent = T("idem");
+  }
+
+  // ---------- 6. Textos estáticos, eventos, resultado e tabela (por idioma) ----------
+  const evList = $("events");
+  let evEls = [];
+  function applyLang() {
+    setFormats();
+    document.documentElement.lang = lang === "pt" ? "pt-PT" : "en";
+    document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = T(el.dataset.i18n));
+    document.querySelectorAll("[data-i18n-html]").forEach(el => el.innerHTML = T(el.dataset.i18nHtml));
+    document.querySelectorAll("[data-i18n-aria]").forEach(el => el.setAttribute("aria-label", T(el.dataset.i18nAria)));
+    document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang ? "true" : "false"));
+    arch.setAttribute("aria-label", T("archAria"));
+    $("m-date").textContent = new Date(run.meta.startedAt).toLocaleDateString(lang === "pt" ? "pt-PT" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+    $("m-env").textContent = run.meta.environment;
+    if (!run.meta.sample) document.querySelector(".lede").textContent = T("ledeReal").replace("{peak}", fmt.format(Math.round(Math.max(...s.tps))));
+    $("phases").innerHTML = run.phases.map(p => `<span title="${p.label[lang]}" style="width:${(p.to - p.from) / DURATION * 100}%;background:${phaseColor[p.kind]};opacity:${phaseOpacity[p.kind]}"></span>`).join("");
+    $("marks").innerHTML = run.events.map((e, k) => `<button class="mark ${e.type}" type="button" style="left:${e.t / DURATION * 100}%" data-ev="${k}" title="T+${mmss(e.t)} · ${e.title[lang]}" aria-label="${T("goTo")}: ${e.title[lang]}"></button>`).join("");
+    evList.innerHTML = run.events.map((e, k) => `<li class="ev ${e.type}" tabindex="0" data-ev="${k}"><span class="t">T+${mmss(e.t)}</span><span class="d"></span><div><div class="title">${e.title[lang]}</div><div class="detail">${e.detail[lang]}</div></div></li>`).join("");
+    evEls = [...evList.children];
+
+    const maxTps = Math.max(...s.tps);
+    const peakIdx = s.tps.map((v, i) => i).filter(i => s.tps[i] >= maxTps * 0.9);
+    const sum = run.summary || {};
+    const check = (v) => v === null || v === undefined ? T("toMeasure") : (v === 0 ? '<span class="ok">0</span>' : `<span style="color:var(--critical)">${fmt.format(v)}</span>`);
+    const vals = [fmt.format(Math.round(cum[N - 1])), `${fmt.format(Math.round(maxTps))} TPS`, (peakIdx.some(i => s.p99[i] !== null) ? `${fmt.format(Math.max(...peakIdx.map(i => s.p99[i]).filter(v => v !== null)))} ms` : "—"), fmt.format(Math.round(cumStip[N - 1])),
+      check(sum.duplicateCharges), check(sum.discrepancies), check(sum.negativeBalances),
+      sum.costEur === null || sum.costEur === undefined ? T("toMeasure") : `${fmt1.format(sum.costEur)} €`];
+    $("result").innerHTML = vals.map((v, k) => `<div><div class="v">${v}</div><div class="k">${T("res")[k]}</div></div>`).join("");
+
+    const th = T("th");
+    let rows = `<thead><tr>${th.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>`;
+    const perMin = 60 / STEP;
+    for (let m = 0; m < DURATION / 60; m++) {
+      const idx = Array.from({ length: perMin }, (_, k) => m * perMin + k);
+      const vals = (a) => idx.map(i => a[i]).filter(v => v !== null && v !== undefined);
+      const avg = (a) => { const v = vals(a); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+      const mx = (a) => { const v = vals(a); return v.length ? Math.max(...v) : null; };
+      const show = (v, f) => v === null ? "—" : f(v);
+      const c = idx.some(i => s.circuit[i] === 1) ? 1 : (idx.some(i => s.circuit[i] === 2) ? 2 : 0);
+      rows += `<tr><td>${mmss(m * 60)}</td><td>${show(avg(s.tps), v => fmt.format(Math.round(v)))}</td><td>${show(mx(s.p99), v => fmt.format(v))}</td><td>${show(avg(s.approvedPct), v => fmt1.format(v))}</td><td>${show(mx(s.projectionDelayP95Ms), v => fmt1.format(v / 1000))}</td><td>${T("circRow")[c]}</td></tr>`;
+    }
+    $("table").innerHTML = rows + "</tbody>";
+    lastCaption = -2;
+    render();
+  }
+
+  const schemaView = { ...run, series: Object.fromEntries(Object.entries(run.series).map(([k, v]) => [k, `[${v.slice(0, 3).join(", ")}, …] // ${v.length}`])), events: [run.events.find(e => e.type === "chaos") || run.events[0], "…"], phases: [run.phases[0], "…"] };
+  $("schema").textContent = JSON.stringify(schemaView, null, 2).replace(/"(\[[^"]*\] \/\/ \d+)"/g, "$1").replace(/"…"/g, "…");
+
+  // ---------- 7. Estado e reprodução ----------
+  let idx = N - 1, playing = false, speed = 30, last = 0, acc = 0, lastCaption = -2;
+  function currentEvent() { const now = s.t[idx]; let cur = -1; run.events.forEach((e, k) => { if (e.t <= now) cur = k; }); return cur; }
+  function setCaption(k, announce) {
+    const cap = $("caption"), e = run.events[k];
+    cap.className = `caption ${e ? e.type : ""}`;
+    $("cap-t").textContent = e ? `T+${mmss(e.t)}` : "";
+    $("cap-title").textContent = e ? e.title[lang] : "";
+    $("cap-detail").textContent = e ? e.detail[lang] : "";
+    if (announce) { void cap.offsetWidth; cap.classList.add("flash"); }
+  }
+  function playLabel() { return playing ? T("pause") : (idx >= N - 1 ? T("play") : T("resume")); }
+  function render() {
+    scrub.value = idx;
+    $("progress").style.width = `${idx / (N - 1) * 100}%`;
+    $("clock").textContent = `T+${mmss(s.t[idx])}`;
+    $("play").textContent = playLabel();
+    $("k-total").textContent = fmt.format(Math.round(cum[idx]));
+    $("k-tps").textContent = fmt.format(Math.round(s.tps[idx]));
+    $("k-p99").textContent = s.p99[idx] === null ? "—" : fmt.format(s.p99[idx]);
+    $("k-p99-s").textContent = s.p99[idx] !== null && s.p99[idx] > 200 ? T("p99Bad") : T("p99Ok");
+    $("k-appr").textContent = s.approvedPct[idx] === null ? "—" : fmt1.format(s.approvedPct[idx]);
+    $("k-appr-s").textContent = s.stipApprovals[idx] > 0 ? T("apprStip") : T("apprOk");
+    const c = s.circuit[idx], pill = $("k-circ");
+    pill.textContent = T("circ")[c]; pill.className = `pill ${["closed", "open", "half"][c]}`;
+    $("k-circ-s").textContent = T("circS")[c];
+    $("k-stip").textContent = fmt.format(cumStip[idx]);
+    charts.forEach(ch => ch.set(idx));
+    setArch(idx);
+    const cur = currentEvent(), now = s.t[idx];
+    evEls.forEach((el, k) => { el.classList.toggle("future", run.events[k].t > now); el.classList.toggle("current", k === cur); });
+    if (cur !== lastCaption) {
+      setCaption(cur, playing && lastCaption !== -2);
+      lastCaption = cur;
+      const el = evEls[cur];
+      if (el && playing) evList.scrollTop = el.offsetTop - evList.offsetTop - 8;
+    }
+  }
+  function tick(ts) {
+    if (!playing) return;
+    if (last) acc += (ts - last) / 1000 * speed;
+    last = ts;
+    const steps = Math.floor(acc / STEP);
+    if (steps > 0) { acc -= steps * STEP; idx = Math.min(N - 1, idx + steps); render(); }
+    if (idx >= N - 1) { setPlaying(false); return; }
+    requestAnimationFrame(tick);
+  }
+  function setPlaying(p) {
+    playing = p; last = 0; acc = 0;
+    if (p && idx >= N - 1) { idx = 0; evList.scrollTop = 0; }
+    render();
+    if (p) requestAnimationFrame(tick);
+  }
+  $("play").addEventListener("click", () => setPlaying(!playing));
+  document.querySelectorAll("[data-speed]").forEach(b => b.addEventListener("click", () => {
+    speed = +b.dataset.speed;
+    document.querySelectorAll("[data-speed]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  }));
+  document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => {
+    lang = b.dataset.lang;
+    try { localStorage.setItem("orbit-lang", lang); } catch (e) {}
+    applyLang();
+  }));
+  scrub.addEventListener("input", () => { idx = +scrub.value; render(); });
+  const seekEvent = (k) => { idx = Math.min(N - 1, Math.round(run.events[k].t / STEP)); render(); setCaption(k, true); };
+  $("marks").addEventListener("click", (e) => { const b = e.target.closest("[data-ev]"); if (b) seekEvent(+b.dataset.ev); });
+  evList.addEventListener("click", (e) => { const li = e.target.closest("[data-ev]"); if (li) seekEvent(+li.dataset.ev); });
+  evList.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { const li = e.target.closest("[data-ev]"); if (li) { e.preventDefault(); seekEvent(+li.dataset.ev); } } });
+  document.addEventListener("keydown", (e) => { if (e.key === " " && e.target === document.body) { e.preventDefault(); setPlaying(!playing); } });
+  window.addEventListener("hashchange", () => { if (location.hash === "#en" || location.hash === "#pt") { lang = location.hash.slice(1); applyLang(); } });
+
+  applyLang();
+  }
+
+  // run.json ao lado da página (GitHub Pages, servidor local); sem ele, mostra os dados de exemplo
+  fetch("run.json", { cache: "no-store" })
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null)
+    .then(real => start(real && real.series ? real : sampleRun()));
+})();
+</script>
+</body>
+</html>
