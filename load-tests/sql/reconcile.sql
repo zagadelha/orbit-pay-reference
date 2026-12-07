@@ -1,0 +1,48 @@
+-- Reconciliação depois do teste de carga.
+-- Uso (da raiz do repositório, depois que o outbox e o Loyalty drenarem):
+--   sqlcmd -S localhost,14330 -U sa -P <senha> -d orbitdb -C -I -h -1 -W
+--          -v FROM="2026-12-08T21:00:00Z" TO="2026-12-08T21:14:00Z" -i load-tests/sql/reconcile.sql
+-- A saída é o objeto "summary" do run-script.json (costEur fica a preencher à mão).
+
+SET NOCOUNT ON;
+
+DECLARE @from DATETIME2 = CAST(REPLACE('$(FROM)', 'Z', '') AS DATETIME2);
+DECLARE @to   DATETIME2 = CAST(REPLACE('$(TO)', 'Z', '') AS DATETIME2);
+
+DECLARE @authorizations INT = (
+    SELECT COUNT(*) FROM authorizations
+     WHERE is_historical = 0 AND created_at >= @from AND created_at < @to);
+
+-- Cada autorização nasce de uma chave de idempotência; mais autorizações que chaves = cobrança duplicada
+DECLARE @keys INT = (
+    SELECT COUNT(*) FROM idempotency_keys
+     WHERE status_code = 200 AND created_at >= @from AND created_at < @to);
+
+-- Cada autorização grava um evento na mesma transação (outbox)
+DECLARE @events INT = (
+    SELECT COUNT(*) FROM outbox WHERE created_at >= @from AND created_at < @to);
+
+DECLARE @unpublished INT = (
+    SELECT COUNT(*) FROM outbox
+     WHERE created_at >= @from AND created_at < @to AND published_at IS NULL);
+
+-- Todo evento publicado deve ter sido aplicado pelo Loyalty exatamente uma vez
+DECLARE @loyaltyMissing INT = (
+    SELECT COUNT(*) FROM outbox o
+     WHERE o.created_at >= @from AND o.created_at < @to
+       AND NOT EXISTS (SELECT 1 FROM processed_events p
+                        WHERE p.consumer = 'loyalty' AND p.event_id = o.event_id));
+
+DECLARE @negative INT = (
+    SELECT COUNT(*) FROM accounts WHERE available < 0 OR available > credit_limit);
+
+SELECT
+    duplicateCharges = CASE WHEN @authorizations > @keys THEN @authorizations - @keys ELSE 0 END,
+    discrepancies    = ABS(@authorizations - @events) + @unpublished + @loyaltyMissing,
+    negativeBalances = @negative,
+    costEur          = CAST(NULL AS DECIMAL(10, 2)),
+    detail = JSON_QUERY((SELECT authorizations = @authorizations, idempotencyKeys = @keys,
+                                outboxEvents = @events, unpublished = @unpublished,
+                                loyaltyMissing = @loyaltyMissing
+                         FOR JSON PATH, WITHOUT_ARRAY_WRAPPER))
+FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES;
