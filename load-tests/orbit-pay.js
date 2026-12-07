@@ -183,7 +183,9 @@ export function handleSummary(data) {
     "",
     `Janela do teste (UTC): ${start.toISOString()} → ${end.toISOString()}`,
     "Próximos passos:",
-    `  1. Reconciliação: sqlcmd ... -v FROM="${from}" TO="${to}" -i load-tests/sql/reconcile.sql`,
+    "  1. Reconciliação (troque NOME pelo container do SQL: docker ps --format \"{{.Names}}\" | findstr sql):",
+    `     docker exec -i NOME bash -c "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \\"$MSSQL_SA_PASSWORD\\" ` +
+      `-d orbitdb -C -I -h -1 -W -v FROM=${from} TO=${to} -i /dev/stdin" < load-tests/sql/reconcile.sql`,
     "     e copie o JSON para \"summary\" em load-tests/results/run-script.json",
     `  2. Exportação: dotnet run --project tools/run-exporter -- --from ${from} --to ${to} ` +
       `--run-id ${runId} --script load-tests/results/run-script.json --out frontend/replay/run.json`,

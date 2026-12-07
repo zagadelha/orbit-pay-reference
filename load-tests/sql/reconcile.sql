@@ -1,7 +1,9 @@
 -- Reconciliação depois do teste de carga.
--- Uso (da raiz do repositório, depois que o outbox e o Loyalty drenarem):
---   sqlcmd -S localhost,14330 -U sa -P <senha> -d orbitdb -C -I -h -1 -W
---          -v FROM="2026-12-08T21:00:00Z" TO="2026-12-08T21:14:00Z" -i load-tests/sql/reconcile.sql
+-- Uso (da raiz do repositório, depois que o outbox e o Loyalty drenarem). Roda dentro do container
+-- do SQL, que já tem a senha em MSSQL_SA_PASSWORD; troque NOME pelo nome do container:
+--   docker exec -i NOME bash -c "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\"
+--     -d orbitdb -C -I -h -1 -W -v FROM=2026-12-08T21:00:00Z TO=2026-12-08T21:14:00Z -i /dev/stdin"
+--     < load-tests/sql/reconcile.sql
 -- A saída é o objeto "summary" do run-script.json (costEur fica a preencher à mão).
 
 SET NOCOUNT ON;

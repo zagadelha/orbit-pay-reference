@@ -42,7 +42,9 @@ E imprime os comandos de reconciliação e exportação com a janela exata do te
 ## Reconciliação
 
 Espere o outbox zerar (painel Fluxo de eventos) e rode `sql/reconcile.sql` com a janela impressa
-pelo k6. A saída JSON vai para `summary` no `run-script.json`:
+pelo k6. O script roda dentro do container do SQL, que já tem a senha em `MSSQL_SA_PASSWORD`, então
+a senha não passa pelo terminal (o comando completo está no cabeçalho do `.sql` e no final da
+execução do k6). A saída JSON vai para `summary` no `run-script.json`:
 
 - `duplicateCharges`: autorizações a mais do que chaves de idempotência;
 - `discrepancies`: autorizações sem evento no outbox, eventos não publicados e eventos não aplicados pelo Loyalty;
