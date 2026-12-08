@@ -321,7 +321,7 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
       archTitle: "Arquitetura em tempo real", archSub: "Estado de cada componente no instante atual",
       archAria: "Diagrama: canais chamam a Authorization, que consulta a rede de cartões e grava no SQL; o outbox relay publica no Kafka, consumido por Statements e Loyalty",
       nIn: "Canais (k6)", nNet: "Rede de cartões", nStm: "Statements → Cosmos", nLoy: "Loyalty → pontos",
-      netOpen: "circuito aberto", netSlow: "latência 2 s", netHalf: "meio-aberto", commits: "commits/s", pending: "pendentes", partitions: "8 partições", delay: "atraso", idem: "idempotente",
+      netOpen: "circuito aberto", netSlow: "latência 2 s", netHalf: "meio-aberto", commits: "commits/s", pending: "pendentes", partitions: "8 partições", delay: "atraso", queue: "fila", idem: "idempotente",
       tlTitle: "Linha do tempo", tlSub: "Clique num evento para ir até ele",
       resTitle: "Resultado ao final do teste", resSub: "Reconciliação entre a fonte (SQL) e as projeções (Cosmos DB, pontos de fidelidade)",
       res: ["transações processadas", "pico de throughput", "p99 máximo no pico (meta 200 ms)", "aprovações em stand-in com a rede fora", "cobranças duplicadas", "divergências SQL × Cosmos × Loyalty", "contas com saldo negativo", "custo da execução"],
@@ -355,7 +355,7 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
       archTitle: "Live architecture", archSub: "State of each component at the current moment",
       archAria: "Diagram: channels call Authorization, which queries the card network and writes to SQL; the outbox relay publishes to Kafka, consumed by Statements and Loyalty",
       nIn: "Channels (k6)", nNet: "Card network", nStm: "Statements → Cosmos", nLoy: "Loyalty → points",
-      netOpen: "circuit open", netSlow: "2 s latency", netHalf: "half-open", commits: "commits/s", pending: "pending", partitions: "8 partitions", delay: "delay", idem: "idempotent",
+      netOpen: "circuit open", netSlow: "2 s latency", netHalf: "half-open", commits: "commits/s", pending: "pending", partitions: "8 partitions", delay: "delay", queue: "backlog", idem: "idempotent",
       tlTitle: "Timeline", tlSub: "Click an event to jump to it",
       resTitle: "Result at the end of the test", resSub: "Reconciliation between the source (SQL) and the projections (Cosmos DB, loyalty points)",
       res: ["transactions processed", "peak throughput", "max p99 at peak (target 200 ms)", "stand-in approvals while the network was down", "duplicate charges", "SQL × Cosmos × Loyalty discrepancies", "accounts with a negative balance", "cost of the run"],
@@ -454,8 +454,8 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
   const s = run.series;
   const cum = []; s.tps.reduce((acc, v, i) => (cum[i] = acc + v * STEP), 0);
   const cumStip = []; s.stipApprovals.reduce((acc, v, i) => (cumStip[i] = acc + v), 0);
-  let fmt, fmt1;
-  const setFormats = () => { const loc = lang === "pt" ? "pt-PT" : "en-GB"; fmt = new Intl.NumberFormat(loc); fmt1 = new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
+  let fmt, fmt1, fmtC;
+  const setFormats = () => { const loc = lang === "pt" ? "pt-PT" : "en-GB"; fmt = new Intl.NumberFormat(loc); fmt1 = new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); fmtC = new Intl.NumberFormat(loc, { notation: "compact", maximumFractionDigits: 1 }); };
   setFormats();
   const mmss = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
   const openRanges = []; { let start = null; s.circuit.forEach((c, i) => { if (c === 1 && start === null) start = s.t[i]; if (c !== 1 && start !== null) { openRanges.push([start, s.t[i]]); start = null; } }); if (start !== null) openRanges.push([start, DURATION]); }
@@ -552,7 +552,9 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
     A("n-sql-m").textContent = `${fmt.format(Math.round(tps))} ${T("commits")}`;
     A("n-relay-m").textContent = `${T("pending")} ${fmt.format(s.outboxPending[i])}`;
     A("n-kafka-m").textContent = T("partitions");
-    A("n-stm-m").textContent = delay === null ? `${T("delay")} —` : `${T("delay")} ${fmt1.format(delay / 1000)} s`;
+    const lag = s.statementsLag ? s.statementsLag[i] : null;
+    A("n-stm-m").textContent = (delay === null ? `${T("delay")} —` : `${T("delay")} ${fmt1.format(delay / 1000)} s`) +
+      (lag ? ` · ${T("queue")} ${fmtC.format(lag)}` : "");
     A("n-loy-m").textContent = T("idem");
   }
 
@@ -579,7 +581,7 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
     const peakIdx = s.tps.map((v, i) => i).filter(i => s.tps[i] >= maxTps * 0.9);
     const sum = run.summary || {};
     const check = (v) => v === null || v === undefined ? T("toMeasure") : (v === 0 ? '<span class="ok">0</span>' : `<span style="color:var(--critical)">${fmt.format(v)}</span>`);
-    const vals = [fmt.format(Math.round(cum[N - 1])), `${fmt.format(Math.round(maxTps))} TPS`, (peakIdx.some(i => s.p99[i] !== null) ? `${fmt.format(Math.max(...peakIdx.map(i => s.p99[i]).filter(v => v !== null)))} ms` : "—"), fmt.format(Math.round(cumStip[N - 1])),
+    const vals = [fmt.format(sum.transactions ?? Math.round(cum[N - 1])), `${fmt.format(Math.round(maxTps))} TPS`, (peakIdx.some(i => s.p99[i] !== null) ? `${fmt.format(Math.max(...peakIdx.map(i => s.p99[i]).filter(v => v !== null)))} ms` : "—"), fmt.format(Math.round(cumStip[N - 1])),
       check(sum.duplicateCharges), check(sum.discrepancies), check(sum.negativeBalances),
       sum.costEur === null || sum.costEur === undefined ? T("toMeasure") : `${fmt1.format(sum.costEur)} €`];
     $("result").innerHTML = vals.map((v, k) => `<div><div class="v">${v}</div><div class="k">${T("res")[k]}</div></div>`).join("");

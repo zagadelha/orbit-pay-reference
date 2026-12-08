@@ -18,7 +18,11 @@ public static class AutoEvents
             var now = (int)s.Circuit[i];
             if (now == before) continue;
 
-            if (now == 1)
+            if (now == 1 && before == 2)
+                yield return Event(s.T[i], "chaos", "Circuito reabre", "Circuit reopens",
+                    "A chamada de teste encontrou a rede ainda lenta e o circuito voltou a abrir.",
+                    "The probe call found the network still slow and the circuit opened again.");
+            else if (now == 1)
                 yield return Event(s.T[i], "chaos", "Circuit breaker abre", "Circuit breaker opens",
                     "As chamadas à rede de cartões passam a falhar de imediato. O stand-in aprova compras abaixo de 50 €.",
                     "Calls to the card network now fail fast. Stand-in processing approves purchases under €50.");

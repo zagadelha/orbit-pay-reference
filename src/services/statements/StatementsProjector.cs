@@ -16,8 +16,8 @@ public sealed class StatementsProjector(
     public const string TelemetryName = "OrbitPay.Statements";
     private const string Topic = "card-transactions";
     private const string DlqTopic = "card-transactions-dlq";
-    private const string DatabaseName = "orbit";
-    private const string ContainerName = "statements";
+    internal const string DatabaseName = "orbit";
+    internal const string ContainerName = "statements";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly ActivitySource Source = new(TelemetryName);
@@ -26,6 +26,19 @@ public sealed class StatementsProjector(
     private static readonly Histogram<double> ProjectionDelay = Meter.CreateHistogram<double>(
         "orbit.statements.projection_delay", unit: "ms",
         description: "Tempo entre a autorização e o lançamento no extrato");
+
+    // Lote: até MaxBatch mensagens já disponíveis, gravadas com até MaxConcurrency upserts em paralelo.
+    // O upsert usa id = eventId, então a ordem dentro do lote não importa e reprocessar é seguro.
+    private const int MaxBatch = 500;
+    private const int MaxConcurrency = 64;
+
+    // Mensagens no Kafka ainda não projetadas (soma das partições). Atualizado pela thread do consumidor,
+    // lido pelo exportador de métricas: o consumidor do Kafka não é thread-safe, então não é chamado daqui.
+    private static long _lag;
+
+    static StatementsProjector() =>
+        Meter.CreateObservableGauge("orbit.statements.consumer_lag", () => Interlocked.Read(ref _lag),
+            description: "Mensagens do card-transactions ainda não projetadas no extrato");
 
     // Consume() é bloqueante: roda numa thread dedicada para não prender o thread pool.
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
@@ -40,12 +53,20 @@ public sealed class StatementsProjector(
 
         try
         {
+            using var throttle = new SemaphoreSlim(MaxConcurrency);
+            var batch = new List<ConsumeResult<string, string>>(MaxBatch);
+
             while (!ct.IsCancellationRequested)
             {
-                ConsumeResult<string, string>? result;
+                batch.Clear();
                 try
                 {
-                    result = consumer.Consume(ct);
+                    // Espera a primeira mensagem; depois pega só o que já chegou, sem esperar mais.
+                    var first = consumer.Consume(ct);
+                    if (first?.Message is not null) batch.Add(first);
+
+                    while (batch.Count < MaxBatch && consumer.Consume(TimeSpan.Zero) is { } next)
+                        if (next.Message is not null) batch.Add(next);
                 }
                 catch (OperationCanceledException)
                 {
@@ -54,21 +75,53 @@ public sealed class StatementsProjector(
                 catch (ConsumeException ex)
                 {
                     logger.LogError(ex, "Erro ao consumir do Kafka.");
-                    continue;
+                    if (batch.Count == 0) continue;
                 }
 
-                if (result?.Message is null) continue;
+                if (batch.Count == 0) continue;
 
-                await HandleAsync(container, result, ct);
+                await Task.WhenAll(batch.Select(async result =>
+                {
+                    await throttle.WaitAsync(ct);
+                    try { await HandleAsync(container, result, ct); }
+                    finally { throttle.Release(); }
+                }));
 
-                // At-least-once: o offset só avança depois que o evento foi gravado (ou foi para a DLQ).
-                consumer.StoreOffset(result);
+                // At-least-once: o offset só avança depois que o lote inteiro foi gravado (ou foi para a DLQ).
+                foreach (var offset in BatchOffsets.ToStore(batch.Select(r => r.TopicPartitionOffset)))
+                {
+                    try
+                    {
+                        consumer.StoreOffset(offset);
+                    }
+                    catch (KafkaException ex)
+                    {
+                        // Partição revogada num rebalance durante o lote: o novo dono reprocessa (upsert idempotente).
+                        logger.LogDebug(ex, "Offset de {Partition} não armazenado.", offset.TopicPartition);
+                    }
+                }
+
+                UpdateLag();
             }
         }
         finally
         {
             consumer.Close();
         }
+    }
+
+    private void UpdateLag()
+    {
+        long lag = 0;
+        foreach (var partition in consumer.Assignment)
+        {
+            var high = consumer.GetWatermarkOffsets(partition).High;
+            var position = consumer.Position(partition);
+            if (high != Offset.Unset && position != Offset.Unset)
+                lag += Math.Max(0, high.Value - position.Value);
+        }
+
+        Interlocked.Exchange(ref _lag, lag);
     }
 
     private async Task HandleAsync(Container container, ConsumeResult<string, string> result, CancellationToken ct)

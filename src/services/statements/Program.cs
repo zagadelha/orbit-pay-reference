@@ -2,6 +2,11 @@ using Confluent.Kafka;
 using Microsoft.Azure.Cosmos;
 using OrbitPay.Statements;
 
+// Modo de reconciliação: conta os lançamentos no Cosmos numa janela e sai, sem consumir do Kafka.
+//   dotnet run --project src/services/statements -- count --from 2026-12-08T21:00:00Z --to 2026-12-08T21:14:00Z
+if (args.Length > 0 && args[0] == "count")
+    return await StatementsCount.RunAsync(args[1..]);
+
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddServiceDefaults();
@@ -13,6 +18,9 @@ builder.AddAzureCosmosClient("cosmos", configureClientOptions: (_, options) =>
     {
         PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
     };
+
+    // Agrupa os upserts concorrentes do lote em poucas requisições por partição
+    options.AllowBulkExecution = true;
 });
 
 builder.AddKafkaConsumer<string, string>("kafka", settings =>
@@ -32,3 +40,4 @@ builder.Services.AddOpenTelemetry()
 builder.Services.AddHostedService<StatementsProjector>();
 
 builder.Build().Run();
+return 0;

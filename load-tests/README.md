@@ -41,11 +41,25 @@ E imprime os comandos de reconciliação e exportação com a janela exata do te
 
 ## Reconciliação
 
-Espere o outbox zerar (painel Fluxo de eventos) e rode `sql/reconcile.sql` com a janela impressa
-pelo k6. O script roda dentro do container do SQL, que já tem a senha em `MSSQL_SA_PASSWORD`, então
-a senha não passa pelo terminal (o comando completo está no cabeçalho do `.sql` e no final da
-execução do k6). A saída JSON vai para `summary` no `run-script.json`:
+Espere o outbox e a fila do extrato (`orbit_statements_consumer_lag`) zerarem e use a janela impressa
+pelo k6:
 
+1. Conte os lançamentos no extrato (Cosmos) com o modo `count` do serviço Statements. A connection string
+   do emulador está no painel do Aspire (statements → Environment → `ConnectionStrings__cosmos`) e não vai
+   para o Git:
+
+   ```
+   dotnet run --project src/services/statements --no-build -- count --from <FROM> --to <TO> --connection "<cosmos>"
+   ```
+
+2. Rode `sql/reconcile.sql` com `COSMOS=<statements do passo 1>`. O script roda dentro do container do
+   SQL, que já tem a senha em `MSSQL_SA_PASSWORD`, então a senha não passa pelo terminal (o comando
+   completo está no cabeçalho do `.sql` e no final da execução do k6).
+
+A saída JSON vai para `summary` no `run-script.json`:
+
+- `transactions`: autorizações gravadas no SQL na janela;
 - `duplicateCharges`: autorizações a mais do que chaves de idempotência;
-- `discrepancies`: autorizações sem evento no outbox, eventos não publicados e eventos não aplicados pelo Loyalty;
+- `discrepancies`: autorizações sem evento no outbox, eventos não publicados, eventos não aplicados pelo
+  Loyalty e diferença entre autorizações e lançamentos no extrato;
 - `negativeBalances`: contas com saldo negativo ou acima do limite.

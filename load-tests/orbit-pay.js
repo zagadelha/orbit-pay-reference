@@ -167,7 +167,7 @@ function runScript(start) {
         title: { pt: `Spike de ${SPIKE_TPS} TPS`, en: `${SPIKE_TPS} TPS spike` },
         detail: { pt: "Rajada curta acima do pico.", en: "Short burst above the peak." } }
     ],
-    summary: { duplicateCharges: null, discrepancies: null, negativeBalances: null, costEur: null }
+    summary: { transactions: null, duplicateCharges: null, discrepancies: null, negativeBalances: null, costEur: null }
   };
 }
 
@@ -182,12 +182,14 @@ export function handleSummary(data) {
   const next = [
     "",
     `Janela do teste (UTC): ${start.toISOString()} → ${end.toISOString()}`,
-    "Próximos passos:",
-    "  1. Reconciliação (troque NOME pelo container do SQL: docker ps --format \"{{.Names}}\" | findstr sql):",
+    "Próximos passos (espere o outbox e a fila do extrato zerarem no Grafana):",
+    "  1. Lançamentos no extrato (connection string em: painel do Aspire → statements → ConnectionStrings__cosmos):",
+    `     dotnet run --project src/services/statements --no-build -- count --from ${from} --to ${to} --connection "COSMOS_CONNECTION"`,
+    "  2. Reconciliação (NOME = container do SQL: docker ps --format \"{{.Names}}\" | findstr sql; N = statements do passo 1):",
     `     docker exec -i NOME bash -c "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \\"$MSSQL_SA_PASSWORD\\" ` +
-      `-d orbitdb -C -I -h -1 -W -v FROM=${from} TO=${to} -i /dev/stdin" < load-tests/sql/reconcile.sql`,
-    "     e copie o JSON para \"summary\" em load-tests/results/run-script.json",
-    `  2. Exportação: dotnet run --project tools/run-exporter -- --from ${from} --to ${to} ` +
+      `-d orbitdb -C -I -h -1 -W -v FROM=${from} TO=${to} COSMOS=N -i /dev/stdin" < load-tests/sql/reconcile.sql`,
+    "     e copie o JSON (sem o detail) para \"summary\" em load-tests/results/run-script.json",
+    `  3. Exportação: dotnet run --project tools/run-exporter -- --from ${from} --to ${to} ` +
       `--run-id ${runId} --script load-tests/results/run-script.json --out frontend/replay/run.json`,
     ""
   ].join("\n");

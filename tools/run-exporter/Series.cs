@@ -5,7 +5,8 @@ namespace OrbitPay.RunExporter;
 /// <summary>Séries do run.json: um valor a cada stepSec segundos, mesmo formato lido pelo replay.</summary>
 public sealed record Series(
     int[] T, double[] Tps, double[] P50, double[] P95, double[] P99, double[] ApprovedPct,
-    double[] StipApprovals, double[] Circuit, double[] ProjectionDelayP95Ms, double[] OutboxPending)
+    double[] StipApprovals, double[] Circuit, double[] ProjectionDelayP95Ms, double[] OutboxPending,
+    double[] StatementsLag)
 {
     public JsonObject ToJson() => new()
     {
@@ -18,7 +19,8 @@ public sealed record Series(
         ["stipApprovals"] = Array(StipApprovals, 0),
         ["circuit"] = Array(Circuit, 0),
         ["projectionDelayP95Ms"] = Array(ProjectionDelayP95Ms, 0),
-        ["outboxPending"] = Array(OutboxPending, 0)
+        ["outboxPending"] = Array(OutboxPending, 0),
+        ["statementsLag"] = Array(StatementsLag, 0)
     };
 
     // NaN (sem medida) vira null no JSON; o replay desenha uma lacuna.

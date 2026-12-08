@@ -99,14 +99,15 @@ public static class Extensions
         {
             builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics
                 .AddMeter("OrbitPay.*")
-                // Buckets finos perto das metas (200 ms e 2 s), para o p99 sair preciso
+                // Buckets finos perto das metas (200 ms e 2 s), para o p99 sair preciso, e cauda longa
+                // para a saturação aparecer com o valor real, não com o teto do último bucket
                 .AddView("orbit.authorization.duration", new ExplicitBucketHistogramConfiguration
                 {
-                    Boundaries = [5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 125, 150, 175, 200, 250, 300, 400, 500, 650, 800, 1000, 1500, 2000]
+                    Boundaries = [5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 125, 150, 175, 200, 250, 300, 400, 500, 650, 800, 1000, 1500, 2000, 3000, 5000, 7500, 10000]
                 })
                 .AddView("orbit.statements.projection_delay", new ExplicitBucketHistogramConfiguration
                 {
-                    Boundaries = [100, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 30000]
+                    Boundaries = [100, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 30000, 45000, 60000, 90000, 120000, 180000, 300000, 600000]
                 })
                 .AddOtlpExporter("prometheus", (exporter, reader) =>
                 {

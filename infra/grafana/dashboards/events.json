@@ -461,8 +461,8 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Outbox pendente",
-      "description": "",
+      "title": "Filas: outbox e extrato",
+      "description": "Eventos gravados e ainda não publicados no Kafka (outbox) e mensagens no Kafka ainda não projetadas no Cosmos (fila do extrato). As duas devem voltar a zero depois de cada pico.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -480,8 +480,19 @@
             "uid": "prometheus"
           },
           "expr": "max(orbit_outbox_pending)",
-          "legendFormat": "pendentes",
+          "legendFormat": "Outbox",
           "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(orbit_statements_consumer_lag)",
+          "legendFormat": "Fila do extrato",
+          "refId": "B",
           "range": true,
           "instant": false
         }
