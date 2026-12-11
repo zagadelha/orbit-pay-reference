@@ -189,3 +189,17 @@ public sealed class PendingKeyTests(SqlServerFixture db)
         }
     }
 }
+
+[Collection("sql")]
+public sealed class DurabilityTests(SqlServerFixture db)
+{
+    [Fact]
+    public async Task Migracao_permite_durabilidade_adiada_para_a_reserva_da_chave()
+    {
+        await using var connection = new SqlConnection(db.ConnectionString);
+
+        // 1 = ALLOWED: cada transação escolhe; o padrão continua durável (ADR-0013)
+        Assert.Equal(1, await connection.ExecuteScalarAsync<int>(
+            "SELECT delayed_durability FROM sys.databases WHERE name = DB_NAME()"));
+    }
+}

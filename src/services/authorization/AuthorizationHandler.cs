@@ -45,6 +45,9 @@ public sealed class AuthorizationHandler(SqlConnection connection, NetworkClient
         //
         // 1. Reserva da chave: grava a chave PENDENTE (status_code NULL) e confirma na hora. Um reenvio
         //    concorrente vê a chave pendente e recebe 409; created_at vira o "lease" de quem a reservou.
+        //    O commit da reserva usa durabilidade adiada (ADR-0013): não espera o flush do log. Perder a
+        //    reserva numa queda do SQL equivale a nunca ter reservado; o passo 3 confere o lease e o
+        //    cliente repete. Só o commit do passo 3, que debita o saldo, espera o disco.
         await connection.OpenAsync(ct);
 
         DateTime lease;
@@ -52,14 +55,20 @@ public sealed class AuthorizationHandler(SqlConnection connection, NetworkClient
         {
             lease = await connection.QuerySingleAsync<DateTime>(new CommandDefinition(
                 """
+                BEGIN TRANSACTION;
                 INSERT INTO idempotency_keys (idempotency_key, request_hash, expires_at)
                 OUTPUT INSERTED.created_at
-                VALUES (@Key, @Hash, DATEADD(HOUR, 24, SYSUTCDATETIME()))
+                VALUES (@Key, @Hash, DATEADD(HOUR, 24, SYSUTCDATETIME()));
+                COMMIT TRANSACTION WITH (DELAYED_DURABILITY = ON);
                 """,
                 new { Key = key, Hash = requestHash }, cancellationToken: ct));
         }
         catch (SqlException ex) when (ex.Number is 2627 or 2601)
         {
+            // A violação de chave encerra só o INSERT; garante que a transação do lote não ficou aberta
+            await connection.ExecuteAsync(new CommandDefinition(
+                "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;", cancellationToken: ct));
+
             // Chave já existe: resposta gravada, pedido em andamento, ou reserva abandonada por um processo
             // que caiu. Só esta última pode ser retomada, e só com o mesmo corpo.
             if (await TryTakeOverAsync(key, requestHash, ct) is not { } taken)

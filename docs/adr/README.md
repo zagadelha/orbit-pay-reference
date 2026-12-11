@@ -27,3 +27,4 @@ alternativas descartadas e as consequências assumidas.
 | [0010](0010-resiliencia-configurada-por-dependencia.md) | Resiliência configurada por dependência, com STIP | Aceita |
 | [0011](0011-ambiente-efemero-e-replay-gravado.md) | Ambiente efêmero e replay gravado em vez de ambiente 24/7 | Aceita |
 | [0012](0012-chamada-a-rede-fora-da-transacao.md) | Chamada à rede de cartões fora da transação SQL | Aceita |
+| [0013](0013-durabilidade-adiada-na-reserva-da-chave.md) | Durabilidade adiada só na reserva da chave de idempotência | Aceita |
