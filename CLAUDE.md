@@ -31,6 +31,7 @@ Projeto público e didático. Nenhum dado, nome ou número de empresa real.
 - Armazenar ou logar PAN, CVV ou dados pessoais reais. Cartões são sempre tokens (`tok_...`).
 - Colocar segredos ou connection strings no código ou no repositório.
 - Fazer chamada síncrona entre consumidores.
+- Manter transação ou conexão SQL aberta durante chamada externa (rede de cartões, HTTP, broker). Ver ADR-0012.
 - Adicionar pacotes sem justificativa; preferir o que já está na solução.
 
 ## Convenções

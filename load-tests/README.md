@@ -41,6 +41,10 @@ E imprime os comandos de reconciliação e exportação com a janela exata do te
 
 ## Reconciliação
 
+Faça a reconciliação logo depois do teste, com o mesmo AppHost em execução. As contagens comparam o SQL
+com o Cosmos e o Loyalty na janela do teste; se algum recurso for recriado no meio, a comparação deixa de
+valer (antes do volume de dados no emulador, um reinício apagava o extrato inteiro).
+
 Espere o outbox e a fila do extrato (`orbit_statements_consumer_lag`) zerarem e use a janela impressa
 pelo k6:
 

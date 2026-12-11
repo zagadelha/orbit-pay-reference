@@ -49,7 +49,9 @@ export const options = {
     peak: {
       executor: "ramping-arrival-rate", exec: "authorize", startTime: dur(T.rampUp),
       startRate: 0, timeUnit: "1s",
-      preAllocatedVUs: Math.max(20, PEAK_TPS), maxVUs: Math.max(60, PEAK_TPS * 4),
+      // Folga de VUs: com a rede lenta cada pedido pode levar ~1 s, e sem VUs livres o k6
+      // descarta iterações e mede menos carga do que a planejada
+      preAllocatedVUs: Math.max(20, PEAK_TPS * 2), maxVUs: Math.max(60, PEAK_TPS * 8),
       stages: [
         { target: PEAK_TPS, duration: dur(T.peakStart - T.rampUp) },
         { target: PEAK_TPS, duration: dur(T.peakEnd - T.peakStart) },
