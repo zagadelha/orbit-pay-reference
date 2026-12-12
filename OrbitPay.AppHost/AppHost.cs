@@ -34,8 +34,10 @@ var kafka = builder.AddKafka("kafka")
                    .WithKafkaUI()
                    .WithDataVolume();
 
+// Volume de dados: sem ele o emulador apaga o extrato a cada reinício do AppHost e a reconciliação
+// de um teste feito antes do reinício encontra o Cosmos vazio.
 var cosmos = builder.AddAzureCosmosDB("cosmos")
-                    .RunAsEmulator();
+                    .RunAsEmulator(emulator => emulator.WithDataVolume());
 
 var serviceBus = builder.AddAzureServiceBus("servicebus")
                         .RunAsEmulator();

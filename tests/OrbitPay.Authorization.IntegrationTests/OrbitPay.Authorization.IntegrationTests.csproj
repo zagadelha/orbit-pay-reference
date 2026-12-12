@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\services\authorization\OrbitPay.Authorization.csproj" />
     <ProjectReference Include="..\..\src\migrations\OrbitPay.Migrations.csproj" />
+    <ProjectReference Include="..\..\src\services\loyalty\OrbitPay.Loyalty.csproj" />
   </ItemGroup>
 
 </Project>

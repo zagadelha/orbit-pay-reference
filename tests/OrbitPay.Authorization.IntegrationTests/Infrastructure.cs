@@ -47,15 +47,21 @@ public sealed class FakeNetworkHandler : HttpMessageHandler
 {
     public volatile bool Down;
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-    {
-        if (Down)
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+    /// <summary>Latência da rede falsa. Fique abaixo dos 300 ms do timeout por tentativa do Polly.</summary>
+    public TimeSpan Delay { get; init; } = TimeSpan.Zero;
 
-        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        if (Delay > TimeSpan.Zero)
+            await Task.Delay(Delay, ct);
+
+        if (Down)
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
+        return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = JsonContent.Create(new { approved = true, networkRef = "nw_test" })
-        });
+        };
     }
 }
 
@@ -94,6 +100,10 @@ public static class TestData
 
 public static class Api
 {
+    /// <summary>O mesmo corpo que <see cref="AuthorizeAsync"/> envia, para calcular o hash gravado na chave.</summary>
+    public static AuthorizationRequest Body(string cardToken, decimal amount) =>
+        new(cardToken, amount, "EUR", "m_test", "5411");
+
     public static Task<HttpResponseMessage> AuthorizeAsync(HttpClient client, string key, string cardToken, decimal amount)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/v1/authorizations")

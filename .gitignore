@@ -486,3 +486,7 @@ load-tests/data/
 
 # Execuções exportadas localmente; publique só o run.json escolhido
 frontend/replay/run-*.json
+
+# Resultados locais do k6 (o run.json publicado sai daqui pelo run-exporter)
+load-tests/results/*
+!load-tests/results/.gitkeep
