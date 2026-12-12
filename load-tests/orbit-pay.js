@@ -77,8 +77,11 @@ export const options = {
     // Erros HTTP (recusas de negócio são 200 com status DECLINED e não contam aqui)
     "http_req_failed{scenario:steady}": ["rate<0.01"],
     "http_req_failed{scenario:peak}": ["rate<0.01"],
-    // O orçamento do Polly é 800 ms; acima disso o problema não é a rede
-    "http_req_duration{scenario:peak}": ["p(99)<1000"],
+    // Pico fora do caos: o orçamento do Polly é 800 ms; acima disso o problema não é a rede
+    "http_req_duration{scenario:peak,phase:normal}": ["p(99)<1000"],
+    // Caos: até o circuito abrir, cada pedido gasta o orçamento do Polly (~0,8 s) e enfileira um pouco.
+    // Em 3 s pega a regressão da conexão presa durante a chamada (ADR-0012), que levou o p99 a 6 s.
+    "http_req_duration{scenario:peak,phase:chaos}": ["p(99)<3000"],
     "orbit_idempotency_mismatches": ["count==0"],
     "checks": ["rate>0.99"]
   }
@@ -101,6 +104,13 @@ function amount() {
   return Math.round((min + Math.random() * (max - min)) * 100) / 100;
 }
 
+// Fase pelo relógio do teste: caos da injeção da falha até 30 s depois de a rede voltar (tempo do circuito
+// fechar). Os thresholds de latência do pico separam as duas fases.
+function phaseNow() {
+  const elapsed = exec.instance.currentTestRunDuration / 1000;
+  return elapsed >= s(T.chaosStart) && elapsed < s(T.chaosEnd + 30) ? "chaos" : "normal";
+}
+
 export function authorize() {
   const body = JSON.stringify({
     cardToken: cards[Math.floor(Math.random() * cards.length)],
@@ -114,7 +124,7 @@ export function authorize() {
       "Content-Type": "application/json",
       "Idempotency-Key": `k6-${exec.scenario.name}-${exec.vu.idInTest}-${exec.vu.iterationInScenario}-${Date.now()}`
     },
-    tags: { name: "POST /v1/authorizations" }
+    tags: { name: "POST /v1/authorizations", phase: phaseNow() }
   };
 
   const res = http.post(`${BASE_URL}/v1/authorizations`, body, params);
