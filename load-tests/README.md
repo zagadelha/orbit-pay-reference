@@ -45,8 +45,9 @@ Faça a reconciliação logo depois do teste, com o mesmo AppHost em execução.
 com o Cosmos e o Loyalty na janela do teste; se algum recurso for recriado no meio, a comparação deixa de
 valer (antes do volume de dados no emulador, um reinício apagava o extrato inteiro).
 
-Espere o outbox e a fila do extrato (`orbit_statements_consumer_lag`) zerarem e use a janela impressa
-pelo k6:
+Espere as três filas do painel "Filas" do Grafana zerarem (outbox, `orbit_statements_consumer_lag` e
+`orbit_loyalty_consumer_lag`) e use a janela impressa pelo k6. Entre dois testes, espere um ou dois
+minutos sem tráfego: a janela começa 1 min antes do teste, e o fim do teste anterior entraria nela.
 
 1. Conte os lançamentos no extrato (Cosmos) com o modo `count` do serviço Statements. A connection string
    do emulador está no painel do Aspire (statements → Environment → `ConnectionStrings__cosmos`) e não vai

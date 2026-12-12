@@ -184,7 +184,7 @@ export function handleSummary(data) {
   const next = [
     "",
     `Janela do teste (UTC): ${start.toISOString()} → ${end.toISOString()}`,
-    "Próximos passos (espere o outbox e a fila do extrato zerarem no Grafana):",
+    "Próximos passos (espere as três filas do painel \"Filas\" zerarem no Grafana):",
     "  1. Lançamentos no extrato (connection string em: painel do Aspire → statements → ConnectionStrings__cosmos):",
     `     dotnet run --project src/services/statements --no-build -- count --from ${from} --to ${to} --connection "COSMOS_CONNECTION"`,
     "  2. Reconciliação (NOME = container do SQL: docker ps --format \"{{.Names}}\" | findstr sql; N = statements do passo 1):",

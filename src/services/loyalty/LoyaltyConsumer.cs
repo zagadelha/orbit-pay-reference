@@ -3,7 +3,6 @@ using System.Diagnostics.Metrics;
 using System.Text;
 using System.Text.Json;
 using Confluent.Kafka;
-using Dapper;
 using Microsoft.Data.SqlClient;
 
 namespace OrbitPay.Loyalty;
@@ -15,7 +14,7 @@ public sealed class LoyaltyConsumer(
     ILogger<LoyaltyConsumer> logger) : BackgroundService
 {
     public const string TelemetryName = "OrbitPay.Loyalty";
-    private const string ConsumerName = "loyalty";
+    private const string ConsumerName = LoyaltyBatch.ConsumerName;
     private const string Topic = "card-transactions";
     private const string DlqTopic = "card-transactions-dlq";
 
@@ -24,6 +23,16 @@ public sealed class LoyaltyConsumer(
     private static readonly Meter Meter = new(TelemetryName);
     private static readonly Counter<long> Processed = Meter.CreateCounter<long>("orbit.events.processed");
     private static readonly Counter<long> PointsAwarded = Meter.CreateCounter<long>("orbit.loyalty.points_awarded");
+
+    // Lote: até MaxBatch mensagens já disponíveis, aplicadas numa transação (um commit por lote, ADR-0014)
+    private const int MaxBatch = 500;
+
+    // Mensagens no Kafka ainda não aplicadas (soma das partições). Escrito pela thread do consumidor.
+    private static long _lag;
+
+    static LoyaltyConsumer() =>
+        Meter.CreateObservableGauge("orbit.loyalty.consumer_lag", () => Interlocked.Read(ref _lag),
+            description: "Mensagens do card-transactions ainda não aplicadas pelo Loyalty");
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         Task.Factory.StartNew(() => RunAsync(stoppingToken), stoppingToken,
@@ -36,12 +45,19 @@ public sealed class LoyaltyConsumer(
 
         try
         {
+            var batch = new List<ConsumeResult<string, string>>(MaxBatch);
+
             while (!ct.IsCancellationRequested)
             {
-                ConsumeResult<string, string>? result;
+                batch.Clear();
                 try
                 {
-                    result = consumer.Consume(ct);
+                    // Espera a primeira mensagem; depois pega só o que já chegou, sem esperar mais.
+                    var first = consumer.Consume(ct);
+                    if (first?.Message is not null) batch.Add(first);
+
+                    while (batch.Count < MaxBatch && consumer.Consume(TimeSpan.Zero) is { } next)
+                        if (next.Message is not null) batch.Add(next);
                 }
                 catch (OperationCanceledException)
                 {
@@ -50,13 +66,28 @@ public sealed class LoyaltyConsumer(
                 catch (ConsumeException ex)
                 {
                     logger.LogError(ex, "Erro ao consumir do Kafka.");
-                    continue;
+                    if (batch.Count == 0) continue;
                 }
 
-                if (result?.Message is null) continue;
+                if (batch.Count == 0) continue;
 
-                await HandleAsync(result, ct);
-                consumer.StoreOffset(result);
+                await HandleBatchAsync(batch, ct);
+
+                // At-least-once: o offset só avança depois que o lote foi aplicado (ou foi para a DLQ)
+                foreach (var offset in BatchOffsets.ToStore(batch.Select(r => r.TopicPartitionOffset)))
+                {
+                    try
+                    {
+                        consumer.StoreOffset(offset);
+                    }
+                    catch (KafkaException ex)
+                    {
+                        // Partição revogada num rebalance durante o lote: o novo dono reaplica (idempotente)
+                        logger.LogDebug(ex, "Offset de {Partition} não armazenado.", offset.TopicPartition);
+                    }
+                }
+
+                UpdateLag();
             }
         }
         finally
@@ -65,30 +96,65 @@ public sealed class LoyaltyConsumer(
         }
     }
 
-    private async Task HandleAsync(ConsumeResult<string, string> result, CancellationToken ct)
+    private async Task HandleBatchAsync(List<ConsumeResult<string, string>> batch, CancellationToken ct)
     {
-        ActivityContext.TryParse(Header(result, "traceparent"), null, out var parent);
-        using var activity = Source.StartActivity($"{Topic} process", ActivityKind.Consumer, parent);
+        // Um span por lote, com link para o trace de cada autorização (convenção OTel para consumo em lote)
+        var links = batch
+            .Select(r => ActivityContext.TryParse(Header(r, "traceparent"), null, out var context) ? context : default)
+            .Where(context => context != default)
+            .Select(context => new ActivityLink(context));
+        using var activity = Source.StartActivity($"{Topic} process", ActivityKind.Consumer, default(ActivityContext), links: links);
         activity?.SetTag("messaging.system", "kafka");
         activity?.SetTag("messaging.destination.name", Topic);
         activity?.SetTag("messaging.consumer.group.name", ConsumerName);
+        activity?.SetTag("messaging.batch.message_count", batch.Count);
 
-        for (var attempt = 1; ; attempt++)
+        // Mensagens inválidas vão direto para a DLQ; não adianta tentar de novo
+        var valid = new List<(ConsumeResult<string, string> Result, PointsEntry Entry)>(batch.Count);
+        foreach (var result in batch)
         {
             try
             {
-                var evt = JsonSerializer.Deserialize<AuthorizationEvent>(result.Message.Value, Json)
-                          ?? throw new JsonException("Evento vazio.");
-                if (evt.Version != 1)
-                    throw new NotSupportedException($"Versão de evento {evt.Version} não suportada.");
-
-                var outcome = await ApplyAsync(evt, ct);
-                Processed.Add(1, new("consumer", ConsumerName), new("result", outcome));
-                return;
+                valid.Add((result, ToEntry(result)));
             }
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
                 await SendToDlqAsync(result, ex, ct);
+            }
+        }
+
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            try
+            {
+                var applied = await ApplyAsync(valid.Select(v => v.Entry).ToList(), ct);
+                Record(valid.Select(v => v.Entry), applied);
+                return;
+            }
+            catch (Exception ex) when (attempt < 3 && ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Falha transitória ao aplicar o lote de {Count} eventos (tentativa {Attempt}).",
+                    valid.Count, attempt);
+                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Lote de {Count} eventos falhou; aplicando um a um.", valid.Count);
+            }
+        }
+
+        // O lote falhou três vezes: um evento ruim não pode levar os outros para a DLQ
+        foreach (var (result, entry) in valid)
+            await HandleOneAsync(result, entry, ct);
+    }
+
+    private async Task HandleOneAsync(ConsumeResult<string, string> result, PointsEntry entry, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Record([entry], await ApplyAsync([entry], ct));
                 return;
             }
             catch (Exception ex) when (attempt < 3 && ex is not OperationCanceledException)
@@ -104,49 +170,47 @@ public sealed class LoyaltyConsumer(
         }
     }
 
-    /// <summary>Registra o evento e aplica os pontos na MESMA transação.</summary>
-    private async Task<string> ApplyAsync(AuthorizationEvent evt, CancellationToken ct)
+    private static PointsEntry ToEntry(ConsumeResult<string, string> result)
+    {
+        var evt = JsonSerializer.Deserialize<AuthorizationEvent>(result.Message.Value, Json)
+                  ?? throw new JsonException("Evento vazio.");
+        if (evt.Version != 1)
+            throw new NotSupportedException($"Versão de evento {evt.Version} não suportada.");
+
+        var points = evt.Type == "AuthorizationApproved" ? (long)Math.Floor(evt.Amount) : 0;
+        return new PointsEntry(evt.EventId, evt.AccountId, points);
+    }
+
+    private async Task<IReadOnlySet<Guid>> ApplyAsync(IReadOnlyCollection<PointsEntry> entries, CancellationToken ct)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var connection = scope.ServiceProvider.GetRequiredService<SqlConnection>();
         await connection.OpenAsync(ct);
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        return await LoyaltyBatch.ApplyAsync(connection, entries, ct);
+    }
 
-        try
+    private static void Record(IEnumerable<PointsEntry> entries, IReadOnlySet<Guid> applied)
+    {
+        foreach (var entry in entries)
         {
-            await connection.ExecuteAsync(new CommandDefinition(
-                "INSERT INTO processed_events (consumer, event_id) VALUES (@Consumer, @EventId)",
-                new { Consumer = new DbString { Value = ConsumerName, IsAnsi = true, Length = 50 }, evt.EventId },
-                tx, cancellationToken: ct));
+            var outcome = !applied.Contains(entry.EventId) ? "duplicate" : entry.Points > 0 ? "awarded" : "skipped";
+            Processed.Add(1, new("consumer", ConsumerName), new("result", outcome));
+            if (outcome == "awarded") PointsAwarded.Add(entry.Points);
         }
-        catch (SqlException ex) when (ex.Number is 2627 or 2601)
+    }
+
+    private void UpdateLag()
+    {
+        long lag = 0;
+        foreach (var partition in consumer.Assignment)
         {
-            // Já aplicado antes: reentrega do Kafka ou reprocessamento. Ignora sem efeito.
-            await tx.RollbackAsync(ct);
-            return "duplicate";
-        }
-
-        var points = evt.Type == "AuthorizationApproved" ? (long)Math.Floor(evt.Amount) : 0;
-
-        if (points > 0)
-        {
-            // UPDLOCK + HOLDLOCK: evita que dois eventos da mesma conta criem a linha ao mesmo tempo
-            await connection.ExecuteAsync(new CommandDefinition(
-                """
-                UPDATE loyalty_points WITH (UPDLOCK, HOLDLOCK)
-                   SET points = points + @Points, updated_at = SYSUTCDATETIME()
-                 WHERE account_id = @AccountId;
-
-                IF @@ROWCOUNT = 0
-                    INSERT INTO loyalty_points (account_id, points) VALUES (@AccountId, @Points);
-                """,
-                new { Points = points, evt.AccountId }, tx, cancellationToken: ct));
-
-            PointsAwarded.Add(points);
+            var high = consumer.GetWatermarkOffsets(partition).High;
+            var position = consumer.Position(partition);
+            if (high != Offset.Unset && position != Offset.Unset)
+                lag += Math.Max(0, high.Value - position.Value);
         }
 
-        await tx.CommitAsync(ct);
-        return points > 0 ? "awarded" : "skipped";
+        Interlocked.Exchange(ref _lag, lag);
     }
 
     private async Task SendToDlqAsync(ConsumeResult<string, string> result, Exception ex, CancellationToken ct)

@@ -32,6 +32,7 @@ var circuit = await prometheus.RangeAsync("max(orbit_circuit_state)");
 var projection = await prometheus.RangeAsync(Quantile(0.95, "orbit_statements_projection_delay_milliseconds"));
 var pending = await prometheus.RangeAsync("max(orbit_outbox_pending)");
 var lag = await prometheus.RangeAsync("max(orbit_statements_consumer_lag)");
+var loyaltyLag = await prometheus.RangeAsync("max(orbit_loyalty_consumer_lag)");
 
 // Sem amostra: contadores viram zero; latências e taxas ficam vazias (sem tráfego não há medida);
 // gauges contínuos (circuito, outbox) repetem o último valor.
@@ -46,7 +47,8 @@ var series = new Series(
     Circuit: Fill.Forward(circuit, 0),
     ProjectionDelayP95Ms: Fill.Gaps(projection, 0),
     OutboxPending: Fill.Forward(pending, 0),
-    StatementsLag: Fill.Forward(lag, 0));
+    StatementsLag: Fill.Forward(lag, 0),
+    LoyaltyLag: Fill.Forward(loyaltyLag, 0));
 
 if (series.Tps.All(v => v == 0))
     Console.WriteLine("Aviso: nenhuma autorização na janela. Confira --from/--to e se o AppHost estava no ar.");

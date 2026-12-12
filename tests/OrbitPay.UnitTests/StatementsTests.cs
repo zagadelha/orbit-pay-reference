@@ -41,4 +41,16 @@ public class StatementsTests
 
         Assert.Equal(connection, StatementsCount.EmulatorFriendly(connection));
     }
+
+    [Theory]
+    [InlineData("2026-12-11T01:39:08Z", true)]          // fração zero: o Newtonsoft omite as casas
+    [InlineData("2026-12-11T01:39:08.5Z", true)]        // dentro do primeiro segundo da janela
+    [InlineData("2026-12-11T01:39:08.9999999Z", true)]
+    [InlineData("2026-12-11T01:39:07.9999999Z", false)] // antes da janela
+    public void Limite_da_janela_inclui_o_primeiro_segundo(string occurredAt, bool inside)
+    {
+        var from = StatementsCount.Bound(DateTimeOffset.Parse("2026-12-11T01:39:08Z"));
+
+        Assert.Equal(inside, string.CompareOrdinal(occurredAt, from) >= 0);
+    }
 }

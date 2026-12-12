@@ -42,11 +42,12 @@ public static class StatementsCount
         });
         var container = client.GetContainer(StatementsProjector.DatabaseName, StatementsProjector.ContainerName);
 
-        // occurredAt é gravado em ISO 8601 UTC, então a comparação de texto segue a ordem do tempo.
+        // occurredAt é gravado em ISO 8601 UTC, então a comparação de texto segue a ordem do tempo, desde que
+        // os limites tenham a fração de segundo (ver Bound).
         var query = new QueryDefinition(
                 "SELECT VALUE COUNT(1) FROM c WHERE c.occurredAt >= @from AND c.occurredAt < @to")
-            .WithParameter("@from", Iso(from))
-            .WithParameter("@to", Iso(to));
+            .WithParameter("@from", Bound(from))
+            .WithParameter("@to", Bound(to));
 
         long total = 0;
         using var iterator = container.GetItemQueryIterator<long>(query);
@@ -57,6 +58,13 @@ public static class StatementsCount
         Console.WriteLine(JsonSerializer.Serialize(new { statements = total, from = Iso(from), to = Iso(to) }));
         return 0;
     }
+
+    /// <summary>
+    /// Limite da janela no formato gravado no Cosmos, com sete casas decimais. Sem a fração, "…08Z" fica
+    /// DEPOIS de "…08.5Z" na comparação de texto ('Z' &gt; '.'), e o primeiro segundo da janela sumia da contagem.
+    /// </summary>
+    public static string Bound(DateTimeOffset value) =>
+        value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
 
     private static string Iso(DateTimeOffset value) =>
         value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);

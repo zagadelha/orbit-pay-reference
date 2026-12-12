@@ -555,7 +555,8 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
     const lag = s.statementsLag ? s.statementsLag[i] : null;
     A("n-stm-m").textContent = (delay === null ? `${T("delay")} —` : `${T("delay")} ${fmt1.format(delay / 1000)} s`) +
       (lag ? ` · ${T("queue")} ${fmtC.format(lag)}` : "");
-    A("n-loy-m").textContent = T("idem");
+    const loyLag = s.loyaltyLag ? s.loyaltyLag[i] : null;
+    A("n-loy-m").textContent = loyLag ? `${T("queue")} ${fmtC.format(loyLag)}` : T("idem");
   }
 
   // ---------- 6. Textos estáticos, eventos, resultado e tabela (por idioma) ----------

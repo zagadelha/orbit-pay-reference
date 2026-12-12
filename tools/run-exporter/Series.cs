@@ -6,7 +6,7 @@ namespace OrbitPay.RunExporter;
 public sealed record Series(
     int[] T, double[] Tps, double[] P50, double[] P95, double[] P99, double[] ApprovedPct,
     double[] StipApprovals, double[] Circuit, double[] ProjectionDelayP95Ms, double[] OutboxPending,
-    double[] StatementsLag)
+    double[] StatementsLag, double[] LoyaltyLag)
 {
     public JsonObject ToJson() => new()
     {
@@ -20,7 +20,8 @@ public sealed record Series(
         ["circuit"] = Array(Circuit, 0),
         ["projectionDelayP95Ms"] = Array(ProjectionDelayP95Ms, 0),
         ["outboxPending"] = Array(OutboxPending, 0),
-        ["statementsLag"] = Array(StatementsLag, 0)
+        ["statementsLag"] = Array(StatementsLag, 0),
+        ["loyaltyLag"] = Array(LoyaltyLag, 0)
     };
 
     // NaN (sem medida) vira null no JSON; o replay desenha uma lacuna.

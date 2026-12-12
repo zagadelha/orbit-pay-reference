@@ -461,8 +461,8 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Filas: outbox e extrato",
-      "description": "Eventos gravados e ainda não publicados no Kafka (outbox) e mensagens no Kafka ainda não projetadas no Cosmos (fila do extrato). As duas devem voltar a zero depois de cada pico.",
+      "title": "Filas: outbox, extrato e Loyalty",
+      "description": "Eventos gravados e ainda não publicados no Kafka (outbox) e mensagens no Kafka ainda não aplicadas por cada consumidor. Todas devem voltar a zero antes da reconciliação.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -493,6 +493,17 @@
           "expr": "max(orbit_statements_consumer_lag)",
           "legendFormat": "Fila do extrato",
           "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(orbit_loyalty_consumer_lag)",
+          "legendFormat": "Fila do Loyalty",
+          "refId": "C",
           "range": true,
           "instant": false
         }
