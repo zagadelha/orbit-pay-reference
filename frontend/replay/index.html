@@ -394,7 +394,7 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
       netOpen: "circuito aberto", netSlow: "latência 2 s", netHalf: "meio-aberto", commits: "commits/s", pending: "pendentes", partitions: "8 partições", delay: "atraso", queue: "fila", idem: "idempotente",
       tlTitle: "Linha do tempo", tlSub: "Clique num evento para ir até ele",
       resTitle: "Resultado ao final do teste", resSub: "Reconciliação entre a fonte (SQL) e as projeções (Cosmos DB, pontos de fidelidade)",
-      res: ["transações processadas", "pico de throughput", "p99 máximo no pico (meta 200 ms)", "aprovações em stand-in com a rede fora", "cobranças duplicadas", "divergências SQL × Cosmos × Loyalty", "contas com saldo negativo", "custo da execução"],
+      res: ["transações processadas", "pico de throughput", "p99 máximo no pico (meta 200 ms)", "aprovações em stand-in com a rede fora", "cobranças duplicadas", "divergências SQL × Cosmos × Loyalty", "contas com saldo negativo", "custo de nuvem da execução"], costLocal: "custo de nuvem (execução local)",
       toMeasure: "a medir",
       perMin: "Dados por minuto", th: ["Minuto", "TPS médio", "p99 máx. (ms)", "Aprovação (%)", "Atraso extrato máx. (s)", "Circuito"], circRow: ["fechado", "aberto", "meio-aberto"],
       fmtTitle: "Formato dos dados exportados pelo teste",
@@ -428,7 +428,7 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
       netOpen: "circuit open", netSlow: "2 s latency", netHalf: "half-open", commits: "commits/s", pending: "pending", partitions: "8 partitions", delay: "delay", queue: "backlog", idem: "idempotent",
       tlTitle: "Timeline", tlSub: "Click an event to jump to it",
       resTitle: "Result at the end of the test", resSub: "Reconciliation between the source (SQL) and the projections (Cosmos DB, loyalty points)",
-      res: ["transactions processed", "peak throughput", "max p99 at peak (target 200 ms)", "stand-in approvals while the network was down", "duplicate charges", "SQL × Cosmos × Loyalty discrepancies", "accounts with a negative balance", "cost of the run"],
+      res: ["transactions processed", "peak throughput", "max p99 at peak (target 200 ms)", "stand-in approvals while the network was down", "duplicate charges", "SQL × Cosmos × Loyalty discrepancies", "accounts with a negative balance", "cloud cost of the run"], costLocal: "cloud cost (local run)",
       toMeasure: "to be measured",
       perMin: "Per-minute data", th: ["Minute", "Avg TPS", "Max p99 (ms)", "Approval (%)", "Max statement delay (s)", "Circuit"], circRow: ["closed", "open", "half-open"],
       fmtTitle: "Data format exported by the test",
@@ -666,8 +666,11 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
     const check = (v) => v === null || v === undefined ? T("toMeasure") : (v === 0 ? '<span class="ok">0</span>' : `<span style="color:var(--critical)">${fmt.format(v)}</span>`);
     const vals = [fmt.format(sum.transactions ?? Math.round(cum[N - 1])), `${fmt.format(Math.round(maxTps))} TPS`, (peakIdx.some(i => s.p99[i] !== null) ? `${fmt.format(Math.max(...peakIdx.map(i => s.p99[i]).filter(v => v !== null)))} ms` : "—"), fmt.format(Math.round(cumStip[N - 1])),
       check(sum.duplicateCharges), check(sum.discrepancies), check(sum.negativeBalances),
-      sum.costEur === null || sum.costEur === undefined ? T("toMeasure") : `${fmt1.format(sum.costEur)} €`];
-    $("result").innerHTML = vals.map((v, k) => `<div><div class="v">${v}</div><div class="k">${T("res")[k]}</div></div>`).join("");
+      sum.costEur === null || sum.costEur === undefined ? T("toMeasure") : `${sum.costEur === 0 ? "0" : fmt1.format(sum.costEur)} €`];
+    // Execução local não usa nuvem: o rótulo do custo diz isso, para o 0 € não parecer um esquecimento
+    const local = /^local\b/i.test(run.meta.environment || "");
+    const labels = T("res").map((l, k) => k === 7 && local ? T("costLocal") : l);
+    $("result").innerHTML = vals.map((v, k) => `<div><div class="v">${v}</div><div class="k">${labels[k]}</div></div>`).join("");
 
     const th = T("th");
     let rows = `<thead><tr>${th.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>`;
