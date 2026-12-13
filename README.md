@@ -23,6 +23,9 @@ Teste de 12 minutos, até 209 TPS, com a rede de cartões a 2 s no meio do pico:
 0 erros, 0 cobranças duplicadas e 0 divergências entre SQL, Cosmos e Loyalty. Cinco execuções e quatro
 correções até lá: [o experimento completo](docs/experiments/2026-12-12-teste-de-carga.md).
 
+**[Ver o replay do teste](https://zagadelha.github.io/orbit-pay-reference/)**: a execução gravada,
+com throughput, latência, circuit breaker, atraso do extrato e reconciliação, em português e inglês.
+
 ## Stack
 
 .NET 10 · Aspire · SQL Server · Kafka · Redis · Polly · OpenTelemetry · DbUp + Dapper · xUnit + Testcontainers
