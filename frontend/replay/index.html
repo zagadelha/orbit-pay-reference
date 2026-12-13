@@ -453,6 +453,13 @@ footer { color: var(--fg-3); font-size: 12.5px; padding-block: 28px 40px; }
   }
   const s = run.series;
   const cum = []; s.tps.reduce((acc, v, i) => (cum[i] = acc + v * STEP), 0);
+  // A soma do throughput (amostras de 5 s) é uma estimativa; com a contagem do SQL no summary, a curva é
+  // ajustada para terminar exatamente nela e o contador do topo bater com o resultado final.
+  const sqlTotal = run.summary && run.summary.transactions;
+  if (sqlTotal && cum[cum.length - 1] > 0) {
+    const k = sqlTotal / cum[cum.length - 1];
+    for (let i = 0; i < cum.length; i++) cum[i] *= k;
+  }
   const cumStip = []; s.stipApprovals.reduce((acc, v, i) => (cumStip[i] = acc + v), 0);
   let fmt, fmt1, fmtC;
   const setFormats = () => { const loc = lang === "pt" ? "pt-PT" : "en-GB"; fmt = new Intl.NumberFormat(loc); fmt1 = new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); fmtC = new Intl.NumberFormat(loc, { notation: "compact", maximumFractionDigits: 1 }); };
