@@ -34,13 +34,15 @@ public sealed class SqlServerFixture : IAsyncLifetime
         // Configuração lida pela API no momento em que ela sobe
         Environment.SetEnvironmentVariable("ConnectionStrings__orbitdb", ConnectionString);
         Environment.SetEnvironmentVariable("services__network-sim__https__0", "https://network-sim.test");
+        // O Loyalty exige uma conexão de Service Bus para subir; o cliente é trocado por InMemoryServiceBus
+        Environment.SetEnvironmentVariable("ConnectionStrings__servicebus", "servicebus.test");
     }
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 }
 
 [CollectionDefinition("sql")]
-public sealed class SqlCollection : ICollectionFixture<SqlServerFixture>;
+public sealed class SqlCollection : ICollectionFixture<SqlServerFixture>, ICollectionFixture<KafkaFixture>;
 
 /// <summary>Rede de cartões falsa: responde aprovado, ou 503 quando "derrubada".</summary>
 public sealed class FakeNetworkHandler : HttpMessageHandler
