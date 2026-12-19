@@ -86,6 +86,25 @@ public sealed class StandInTests(SqlServerFixture db)
             "SELECT stand_in FROM authorizations WHERE authorization_id = @id", new { id = body.AuthorizationId }));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Evento_informa_se_a_compra_foi_aprovada_em_stand_in(bool networkDown)
+    {
+        var (_, token) = await TestData.NewCardAsync(db.ConnectionString, limit: 1000m);
+        await using var factory = new AuthorizationApiFactory(new FakeNetworkHandler { Down = networkDown });
+
+        await Api.AuthorizeAsync(factory.CreateClient(), $"stip-{Guid.NewGuid():N}", token, 10m);
+
+        await using var connection = new SqlConnection(db.ConnectionString);
+        var payload = await connection.QuerySingleAsync<string>(
+            "SELECT payload FROM outbox WHERE partition_key = @token", new { token });
+        using var evt = JsonDocument.Parse(payload);
+        Assert.Equal("AuthorizationApproved", evt.RootElement.GetProperty("type").GetString());
+        Assert.True(evt.RootElement.TryGetProperty("standIn", out var standIn), "O evento não traz o campo standIn.");
+        Assert.Equal(networkDown, standIn.GetBoolean());
+    }
+
     [Fact]
     public async Task Com_a_rede_fora_compra_grande_e_recusada()
     {

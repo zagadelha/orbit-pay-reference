@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Confluent.Kafka;
 using OrbitPay.Statements;
 
@@ -21,6 +22,18 @@ public class StatementsTests
         Assert.Equal(2, stored.Count);
         Assert.Equal(13, stored.Single(o => o.TopicPartition == a).Offset.Value);
         Assert.Equal(8, stored.Single(o => o.TopicPartition == b).Offset.Value);
+    }
+
+    [Theory]
+    [InlineData(""", "standIn": true""", true)]
+    [InlineData(""", "standIn": false""", false)]
+    [InlineData("", false)]   // eventos gravados antes de o campo existir
+    public void Extrato_mostra_a_aprovacao_em_stand_in(string field, bool expected)
+    {
+        var json = $$"""{ "type": "AuthorizationApproved", "version": 1{{field}} }""";
+        var evt = JsonSerializer.Deserialize<AuthorizationEvent>(json, JsonSerializerOptions.Web)!;
+
+        Assert.Equal(expected, StatementEntry.From(evt).StandIn);
     }
 
     [Theory]
