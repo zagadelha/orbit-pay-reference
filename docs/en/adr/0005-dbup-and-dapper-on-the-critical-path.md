@@ -47,3 +47,4 @@ Rules:
 ## References
 
 - `src/migrations`
+- [Deadlock with NVARCHAR parameters](../experiments/2026-12-19-nvarchar-deadlock.md), reconstructed on 2026-12-19
