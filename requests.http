@@ -5,7 +5,7 @@
 ### 1. Aprovação (conta 1: 1000 → 900)
 POST {{base}}/v1/authorizations
 Content-Type: application/json
-Idempotency-Key: teste-030
+Idempotency-Key: teste-031
 
 { "cardToken": "tok_demo_0001", "amount": 100.00, "currency": "EUR", "merchantId": "m_0001", "mcc": "5411" }
 
