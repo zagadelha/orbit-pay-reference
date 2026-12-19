@@ -7,7 +7,7 @@ Projeto público e didático. Nenhum dado, nome ou número de empresa real.
 
 ## Stack
 - .NET 10, ASP.NET Core Minimal APIs, Aspire (AppHost + ServiceDefaults)
-- SQL Server (ledger, limites, outbox), Redis (cache), Kafka local / Event Hubs no Azure
+- SQL Server (ledger, limites, outbox), Cosmos DB (extrato), Kafka local / Event Hubs no Azure
 - Polly v8 para resiliência, OpenTelemetry para telemetria
 - Testes: xUnit + Testcontainers
 
