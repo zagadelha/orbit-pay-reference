@@ -19,6 +19,8 @@ jobs:
     name: Build e testes
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      coverage: ${{ steps.coverage.outputs.line }}
 
     steps:
       - name: Checkout
@@ -35,5 +37,48 @@ jobs:
       - name: Build
         run: dotnet build --configuration Release --no-restore
 
-      - name: Testes de integração (Testcontainers)
-        run: dotnet test --configuration Release --no-build
+      - name: Testes unitários e de integração (Testcontainers)
+        run: >
+          dotnet test --configuration Release --no-build
+          --collect:"XPlat Code Coverage" --results-directory coverage
+
+      # O resumo aparece na página da execução. Só o código gerado pelo compilador fica de fora.
+      # Projetos que nenhum teste carrega (por exemplo, o outbox-relay) não entram na conta.
+      - name: Cobertura
+        id: coverage
+        run: |
+          dotnet tool install dotnet-reportgenerator-globaltool --version 5.6.3 --tool-path .tools
+          .tools/reportgenerator \
+            "-reports:coverage/**/coverage.cobertura.xml" \
+            "-targetdir:coverage/report" \
+            "-reporttypes:JsonSummary;MarkdownSummaryGithub" \
+            "-classfilters:-Microsoft.AspNetCore.OpenApi.Generated*;-System.Runtime.CompilerServices*"
+          cat coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+          echo "line=$(jq -r .summary.linecoverage coverage/report/Summary.json)" >> "$GITHUB_OUTPUT"
+
+  # Publica o valor lido pelo selo do README. Só este job pode escrever no repositório,
+  # e só no branch "badges", que não tem código.
+  coverage-badge:
+    name: Selo de cobertura
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publicar no branch badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINE: ${{ needs.build-and-test.outputs.coverage }}
+        run: |
+          jq -n --arg line "$LINE" '($line | tonumber) as $n | {
+            schemaVersion: 1, label: "coverage", message: "\($n)%",
+            color: (if $n >= 80 then "brightgreen" elif $n >= 60 then "green" elif $n >= 40 then "yellow" else "orange" end)
+          }' > coverage.json
+          cat coverage.json
+          git init -q -b badges
+          git add coverage.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "chore: cobertura de testes"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges

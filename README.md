@@ -1,6 +1,7 @@
 # Orbit Pay: Reference Architecture
 
 [![CI](https://github.com/zagadelha/orbit-pay-reference/actions/workflows/ci.yml/badge.svg)](https://github.com/zagadelha/orbit-pay-reference/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fzagadelha%2Forbit-pay-reference%2Fbadges%2Fcoverage.json)](https://github.com/zagadelha/orbit-pay-reference/actions/workflows/ci.yml)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](global.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Live replay](https://img.shields.io/badge/live-replay-257de0)](https://zagadelha.github.io/orbit-pay-reference/#en)
