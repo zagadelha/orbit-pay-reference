@@ -180,7 +180,8 @@ public sealed class AuthorizationHandler(SqlConnection connection, NetworkClient
                 currency = request.Currency,
                 merchantId = request.MerchantId,
                 mcc = request.Mcc,
-                declineReason
+                declineReason,
+                standIn
             };
 
             await connection.ExecuteAsync(new CommandDefinition(

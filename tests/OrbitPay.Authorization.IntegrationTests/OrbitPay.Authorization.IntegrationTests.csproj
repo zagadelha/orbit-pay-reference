@@ -10,7 +10,7 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Dapper" Version="2.1.100" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
     <PackageReference Include="NSubstitute" Version="6.2.0" />
     <PackageReference Include="Testcontainers.Kafka" Version="4.17.0" />
     <PackageReference Include="Testcontainers.MsSql" Version="4.17.0" />

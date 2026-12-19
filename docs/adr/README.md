@@ -1,5 +1,7 @@
 # Architecture Decision Records
 
+[English](../en/adr/README.md) · **Português**
+
 Registro das decisões de arquitetura do Orbit Pay. Cada ADR descreve o contexto, a decisão, as
 alternativas descartadas e as consequências assumidas.
 
