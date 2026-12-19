@@ -1,5 +1,8 @@
 {
   "appHost": {
     "path": "OrbitPay.AppHost/OrbitPay.AppHost.csproj"
+  },
+  "sdk": {
+    "version": "17.0.1"
   }
 }
