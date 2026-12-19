@@ -46,4 +46,5 @@ Regras:
 
 ## Referências
 
-- `src/migrations`, `docs/experiments/2026-11-26-deadlock-nvarchar.md`
+- `src/migrations`
+- [Deadlock com parâmetros NVARCHAR](../experiments/2026-12-19-deadlock-nvarchar.md), reconstruído em 2026-12-19
