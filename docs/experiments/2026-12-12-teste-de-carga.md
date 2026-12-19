@@ -1,5 +1,7 @@
 # Experimento: teste de carga de 12 minutos, do primeiro ao oficial
 
+[English](../en/experiments/2026-12-12-load-test.md) · **Português**
+
 **Pergunta:** a arquitetura aguenta o perfil do emissor (média de 3,9 TPS, pico de 100 TPS, rajada de
 200 TPS) com a rede de cartões falhando no meio do pico, sem cobrança duplicada nem divergência entre a
 fonte (SQL) e as projeções (extrato no Cosmos e pontos no Loyalty)?

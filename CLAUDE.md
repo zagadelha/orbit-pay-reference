@@ -16,7 +16,7 @@ Projeto público e didático. Nenhum dado, nome ou número de empresa real.
 - `OrbitPay.ServiceDefaults` — telemetria, health checks e resiliência compartilhados
 - `src/services/*` — um serviço por pasta
 - `src/simulators/*` — simuladores de dependências externas
-- `docs/adr/` — decisões de arquitetura (formato: contexto, decisão, consequências)
+- `docs/adr/` — decisões de arquitetura (formato: contexto, decisão, consequências); tradução em `docs/en/adr/`, com o mesmo número
 
 ## Regras obrigatórias
 1. Toda escrita na API exige o header `Idempotency-Key`.

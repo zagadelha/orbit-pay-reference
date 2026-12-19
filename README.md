@@ -12,7 +12,7 @@ A card issuer built in .NET 10 that keeps authorizing small purchases when the c
 
 [![Load test replay: the card network slows down, the circuit breaker opens and stand-in processing takes over](docs/media/demo.gif)](https://zagadelha.github.io/orbit-pay-reference/#en)
 
-**[Open the interactive replay](https://zagadelha.github.io/orbit-pay-reference/#en)** · [Watch the 51-second video](docs/media/orbit-pay-reel-en.mp4) · [Read the decisions (ADRs)](docs/adr/README.md)
+**[Open the interactive replay](https://zagadelha.github.io/orbit-pay-reference/#en)** · [Watch the 51-second video](docs/media/orbit-pay-reel-en.mp4) · [Read the decisions (ADRs)](docs/en/adr/README.md)
 
 > **Fictional, educational project.** It does not represent any company and has no ties to one. All data is synthetic, and cards are identified only by tokens.
 
@@ -35,11 +35,11 @@ Getting there took five runs and four rounds of fixes. The main gains:
 | Problem the test exposed | Before | After | Fix |
 | --- | --- | --- | --- |
 | Statement lag at 100 TPS | 30 s or more | under 2 s | Batched, parallel projection |
-| p99 during chaos, before the circuit opens | 4–6 s | about 2 s | Network call moved outside the SQL transaction ([ADR-0012](docs/adr/0012-chamada-a-rede-fora-da-transacao.md)) |
-| Idempotency key reservation | 55 ms | 4 ms | Delayed durability for the reservation only ([ADR-0013](docs/adr/0013-durabilidade-adiada-na-reserva-da-chave.md)) |
-| Loyalty events still pending after the test | 13,071 | 0 | One commit per batch ([ADR-0014](docs/adr/0014-loyalty-em-lote.md)) |
+| p99 during chaos, before the circuit opens | 4–6 s | about 2 s | Network call moved outside the SQL transaction ([ADR-0012](docs/en/adr/0012-network-call-outside-the-transaction.md)) |
+| Idempotency key reservation | 55 ms | 4 ms | Delayed durability for the reservation only ([ADR-0013](docs/en/adr/0013-delayed-durability-for-the-key-reservation.md)) |
+| Loyalty events still pending after the test | 13,071 | 0 | One commit per batch ([ADR-0014](docs/en/adr/0014-loyalty-in-batches.md)) |
 
-The [full experiment](docs/experiments/2026-12-12-teste-de-carga.md) (in Portuguese) covers every run, including what is still open.
+The [full experiment](docs/en/experiments/2026-12-12-load-test.md) covers every run, including what is still open.
 
 ## Architecture
 
@@ -126,10 +126,11 @@ load-tests/                k6 scenario and reconciliation
 infra/                     Prometheus and Grafana as code
 frontend/replay/           Interactive replay of the load test
 tools/run-exporter/        Exports a test run for the replay
-docs/                      ADRs, experiments and capacity planning
+docs/en/                   ADRs and load test experiment in English
+docs/                      ADRs, experiments and capacity planning in Portuguese
 ```
 
-The ADRs, experiments and code comments are currently in Portuguese.
+The ADRs and the main load test experiment are available in English. Code comments and the remaining documents are in Portuguese.
 
 ## Contributing
 
