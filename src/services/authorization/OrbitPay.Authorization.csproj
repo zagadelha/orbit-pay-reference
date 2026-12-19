@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Microsoft.Data.SqlClient" Version="17.0.1" />
+    <PackageReference Include="Aspire.Microsoft.Data.SqlClient" Version="17.0.2" />
     <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <!-- Transitiva do Microsoft.Data.SqlClient; fixada por segurança (CVE-2026-128145) -->
