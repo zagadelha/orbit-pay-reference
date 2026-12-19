@@ -1,6 +1,7 @@
 # Orbit Pay — Arquitetura de Referência
 
 [![CI](https://github.com/zagadelha/orbit-pay-reference/actions/workflows/ci.yml/badge.svg)](https://github.com/zagadelha/orbit-pay-reference/actions/workflows/ci.yml)
+[![Cobertura de testes](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fzagadelha%2Forbit-pay-reference%2Fbadges%2Fcoverage.json)](https://github.com/zagadelha/orbit-pay-reference/actions/workflows/ci.yml)
 
 Arquitetura de referência para um emissor de cartões de varejo: **1 milhão de clientes, 10 milhões de transações por mês**, com picos de 500 TPS. Event-driven, resiliente e observável de ponta a ponta.
 

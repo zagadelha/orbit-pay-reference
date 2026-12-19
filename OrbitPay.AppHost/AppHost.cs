@@ -5,8 +5,6 @@ var sql = builder.AddSqlServer("sql", port: 14330)
                  .WithDataVolume()
                  .AddDatabase("orbitdb");
 
-var redis = builder.AddRedis("redis");
-
 // Prometheus: guarda as métricas de cada teste (o dashboard do Aspire só guarda em memória)
 var prometheus = builder.AddContainer("prometheus", "prom/prometheus", "v3.5.0")
                         .WithBindMount("../infra/prometheus", "/etc/prometheus", isReadOnly: true)
@@ -50,7 +48,6 @@ var networkSim = builder.AddDotnetProject("network-sim", "../src/simulators/netw
 
 var authorization = builder.AddDotnetProject("authorization", "../src/services/authorization/OrbitPay.Authorization.csproj")
        .WithReference(sql)
-       .WithReference(redis)
        .WithReference(kafka)
        .WithReference(networkSim)
        .WaitForCompletion(migrations)
