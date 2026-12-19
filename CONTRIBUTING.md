@@ -37,6 +37,6 @@ Never commit secrets, connection strings or real personal data. Never store or l
 2. Include tests with any new code.
 3. Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `test:` or `chore:`.
 4. Explain why a new package is needed. Prefer what the solution already uses.
-5. Record architecture decisions as an ADR, starting from the [template](docs/adr/0000-template.md).
+5. Record architecture decisions as an ADR, starting from the [template](docs/en/adr/0000-template.md).
 
 Code identifiers are in English. By contributing, you agree that your work is released under the [MIT License](LICENSE).
