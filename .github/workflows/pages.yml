@@ -35,7 +35,7 @@ jobs:
       - name: Montar o site
         run: |
           mkdir -p _site
-          cp frontend/replay/index.html frontend/replay/run.json _site/
+          cp frontend/replay/index.html frontend/replay/run.json frontend/replay/og.png _site/
           touch _site/.nojekyll
 
       - uses: actions/configure-pages@v6
