@@ -1,5 +1,7 @@
 # Orbit Pay: Reference Architecture
 
+[![Orbit Pay: teste de carga com falha na rede de cartões](frontend/replay/og.png)](https://zagadelha.github.io/orbit-pay-reference/)
+
 [![CI](https://github.com/zagadelha/orbit-pay-reference/actions/workflows/ci.yml/badge.svg)](https://github.com/zagadelha/orbit-pay-reference/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fzagadelha%2Forbit-pay-reference%2Fbadges%2Fcoverage.json)](https://github.com/zagadelha/orbit-pay-reference/actions/workflows/ci.yml)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](global.json)
